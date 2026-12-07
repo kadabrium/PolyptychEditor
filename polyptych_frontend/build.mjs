@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 
 // Bundles the browser code into plain static files under dist/. There is no
 // frontend server: the backend serves dist/ (see polyptych_backend/index.ts).
@@ -7,7 +8,8 @@ import path from 'node:path';
 //   dist/editor/  the editor app that runs inside the iframe (Monaco)
 //   dist/host/    the debug landing page (dev_host/)
 
-// Usage: node build.mjs [--watch]
+// Usage: node build.mjs [--watch] [--editor-only] [--editor-outdir=PATH]
+// PATH is relative to this package, so npm workspace commands behave consistently.
 
 // esbuild's native binary crashes (SIGBUS) when executed from the NTFS volume,
 // so on macOS use the copy on the Mac drive. Its version must match the esbuild
@@ -19,9 +21,16 @@ if (process.platform === 'darwin' && !process.env.ESBUILD_BINARY_PATH && fs.exis
 // Imported only after the variable is set: esbuild reads it when it loads.
 const esbuild = await import('esbuild');
 
-const watch = process.argv.includes('--watch');
+const { values } = parseArgs({ options: {
+  watch: { type: 'boolean', default: false },
+  'editor-only': { type: 'boolean', default: false },
+  'editor-outdir': { type: 'string' },
+} });
+const watch = values.watch;
 const root = import.meta.dirname;
 const dist = path.join(root, '_dist');
+const editorDist = values['editor-outdir']
+  ? path.resolve(root, values['editor-outdir']) : path.join(dist, 'editor');
 
 // Design §8: Set Monaco to only the core editor and the Monarch tokenizers. 
 // Stub out the built-in TS/CSS/HTML/JSON language services and the
@@ -89,13 +98,14 @@ const nodeFs = {
 // Copies the template index.html next to its bundle built in /dist, 
 // and prints the lines that VS Code task "Polyptych: frontend watch" waits for
 // to spawn debug browser
-const copyHtml = (from, to) => ({
+const copyHtml = (from, to, outdir) => ({
   name: 'copy-html',
   setup(build) {
     build.onStart(() => console.log(`[polyptych] build started: ${to}`));
     build.onEnd((result) => {
-      fs.mkdirSync(path.join(dist, to), { recursive: true });
-      fs.copyFileSync(path.join(root, from), path.join(dist, to, 'index.html'));
+      if (result.errors.length) return;
+      fs.mkdirSync(outdir, { recursive: true });
+      fs.copyFileSync(path.join(root, from), path.join(outdir, 'index.html'));
       console.log(`[polyptych] build finished: ${to} (${result.errors.length} errors)`);
     });
   },
@@ -123,21 +133,22 @@ const builds = [
       main: 'core/main.tsx',
       'editor.worker': 'monaco-editor/editor/editor.worker',
     },
-    outdir: path.join(dist, 'editor'),
-    plugins: [monacoCoreOnly, nodeFs, copyHtml('core/index.html', 'editor')],
+    outdir: editorDist,
+    plugins: [monacoCoreOnly, nodeFs, copyHtml('core/index.html', 'editor', editorDist)],
   },
   // build dev_host landing page (debug only, not part of the product)
-  {
+  ...(values['editor-only'] ? [] : [{
     ...common,
     entryPoints: { main: 'dev_host/main.tsx' },
     outdir: path.join(dist, 'host'),
-    plugins: [nodeFs, copyHtml('dev_host/index.html', 'host')],
-  },
+    plugins: [nodeFs, copyHtml('dev_host/index.html', 'host', path.join(dist, 'host'))],
+  }]),
 ];
 
 
 // ----- build driver main ----- 
-fs.rmSync(dist, { recursive: true, force: true });
+// Never clear a host's public directory; remove only each generated bundle folder.
+for (const { outdir } of builds) fs.rmSync(outdir, { recursive: true, force: true });
 process.chdir(root);
 
 if (watch) {

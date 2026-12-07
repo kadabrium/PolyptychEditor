@@ -12,6 +12,9 @@ export const API_URLS = {
   // GET: the current preset for a host page. ':pageId' supplies the Express pattern.
   pagePreset: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/preset`,
 
+  // GET: the host session's identity and preset-publishing permission for a page.
+  pageAccess: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/access`,
+
   // POST: authorize a workspace and start its analysis; returns a capability and a one-use WebSocket ticket.
   sessions: '/sessions',
 

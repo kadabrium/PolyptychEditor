@@ -4,7 +4,10 @@
   "description": "embeddable-code-editor_backend",
   "license": "ISC",
   "type": "module",
-  "main": "index.ts",
+  "exports": {
+    ".": "./library.ts",
+    "./runner": "./express/BackendToRunnerRouter.ts"
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch --clear-screen=false index.ts",

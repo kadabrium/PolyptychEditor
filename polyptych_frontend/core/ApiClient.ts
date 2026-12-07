@@ -1,13 +1,14 @@
 import axios from "axios";
 import { API_URLS, type PagePresetData, type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
 
-// Mount point of the Polyptych router, derived from the iframe's own URL
-// (".../api/polyptych/assets/editor/" -> ".../api/polyptych").
-// M1 stand-in until the bridge's init message supplies it.
-export const API_BASE = location.pathname.replace(/\/assets\/.*$/, "");
+// The importing host supplies the API URL independently of the editor assets.
+// The pathname fallback keeps direct links to the standalone demo working.
+export const API_BASE = (new URLSearchParams(location.search).get('apiBase')
+  ?? location.pathname.replace(/\/assets\/.*$/, '')).replace(/\/+$/, '');
+const api = axios.create({ baseURL: API_BASE, withCredentials: true });
 
 export async function postRunRequest(req: RunRequest): Promise<RunAccepted> {
-  const res = await axios.post<RunAccepted>(API_BASE + API_URLS.runs, req);
+  const res = await api.post<RunAccepted>(API_URLS.runs, req);
   return res.data; 
 }
 
@@ -17,7 +18,7 @@ export async function postRunRequest(req: RunRequest): Promise<RunAccepted> {
 // No automatic reconnect yet: a retry would resend Last-Event-ID = last seq.
 export async function getRunOutputSSE(runId: string, onEvent: (e: RunEvent) => void, signal?: AbortSignal) {
   const res = await fetch(API_BASE + API_URLS.runEvents(runId), 
-    { headers: { Accept: "text/event-stream" }, signal}
+    { headers: { Accept: "text/event-stream" }, credentials: 'include', signal}
   );
   if (!res.ok || !res.body) throw new Error(`run events streaming error: HTTP ${res.status}`);
 
@@ -43,11 +44,11 @@ export async function getRunOutputSSE(runId: string, onEvent: (e: RunEvent) => v
 }
 
 export async function postRunCancel(runId: string) {
-  const res = await axios.post(API_BASE + API_URLS.runCancel(runId));
+  const res = await api.post(API_URLS.runCancel(runId));
   return res.status;  
 }
 
 export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData> {
-  const res = await axios.get<PagePresetData>(API_BASE + API_URLS.pagePreset(pageId), { signal });
+  const res = await api.get<PagePresetData>(API_URLS.pagePreset(pageId), { signal });
   return res.data;
 }

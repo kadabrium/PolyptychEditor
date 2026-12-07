@@ -8,10 +8,10 @@ import {
 export function databaseModels(connection: Connection) {
   // connection.models name, schema, collection name
   const presets = (connection.models.PolyptychPreset as Model<PagePresetRecord> | undefined)
-    ?? connection.model<PagePresetRecord>('presets', pagePresetSchema, 'presets');
+    ?? connection.model<PagePresetRecord>('PolyptychPreset', pagePresetSchema, 'presets');
   
   const userFiles = (connection.models.PolyptychUserFiles as Model<UserFilesRecord> | undefined)
-    ?? connection.model<UserFilesRecord>('userfiles', userFilesSchema, 'userfiles');
+    ?? connection.model<UserFilesRecord>('PolyptychUserFiles', userFilesSchema, 'userfiles');
 
     return { presets, userFiles };
 }

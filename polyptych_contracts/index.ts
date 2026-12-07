@@ -7,3 +7,4 @@ export * from './RuntimeSettings';
 export * from './EditorSettings';
 export * from './ApiUrls';
 export * from './PersistenceData';
+export * from './HostIntegration';

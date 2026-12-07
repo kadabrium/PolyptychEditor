@@ -36,7 +36,9 @@ const runner = runnerUrl
 if (!runnerUrl) app.use('/runner', BackendToRunnerRouter({ secret: runner.secret }));
 
 
-app.use("/api/polyptych", PolyptychRouter({ runner, database }));
+app.use("/api/polyptych", PolyptychRouter({ runner, database,
+  editorAssetsDir: path.join(import.meta.dirname, '../polyptych_frontend/_dist/editor'),
+}));
 
 
 app.listen(PORT, () => {

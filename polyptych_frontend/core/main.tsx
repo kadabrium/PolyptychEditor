@@ -7,6 +7,7 @@ import { EditorPane, MenuBar, OutputPane, FileList, type Editor } from './Widget
 import { createFileModel, fileModel, fileLanguage } from './monaco/models';
 import { useWorkspace, useEditorSettings, loadWorkspace, renameFile, removeFile } from './Store';
 import { getPagePreset } from './ApiClient';
+import type { WorkspaceSnapshot } from 'polyptych_contracts';
 
 // Entry point of the editor UI inside the iframe. Contains both imported Monaco
 // and all support functionality / surrounding widgets eg. output and file tabs.
@@ -34,7 +35,8 @@ function App() {
 
   // ----- init -----
   useEffect(() => {
-    const pageId = new URLSearchParams(location.search).get('pageId');
+    const params = new URLSearchParams(location.search);
+    const pageId = params.get('pageId');
     if (!pageId) {
       setLoadError('No page ID was supplied to the editor.');
       setLoading(false);
@@ -45,7 +47,12 @@ function App() {
     const models: monaco.editor.ITextModel[] = [];
     async function loadPreset() {
       try {
-        const { snapshot } = await getPagePreset(pageId!, controller.signal);
+        const snapshot: WorkspaceSnapshot = params.get('loadPreset') === 'false'
+          ? {
+            schemaVersion: 1, language: 'python', environmentId: 'python-basic-v1',
+            entryFileId: 'main', files: [{ id: 'main', name: 'main.py', text: '' }],
+          }
+          : (await getPagePreset(pageId!, controller.signal)).snapshot;
         if (controller.signal.aborted) return;
         if (!snapshot.files.some(file => file.id === snapshot.entryFileId)) {
           throw new Error('The preset entry file is missing.');

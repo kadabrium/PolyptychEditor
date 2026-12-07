@@ -4,6 +4,9 @@
   "description": "embeddable-code-editor_frontend",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./react_export/index.ts"
+  },
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",

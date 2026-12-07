@@ -1,23 +1,27 @@
-import path from "node:path";
 import express, {type Router, type Request, type Response} from "express";
-import {API_URLS, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted} from "polyptych_contracts";
+import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted} from "polyptych_contracts";
 import type { PolyptychDatabase } from '../database';
 import { acceptRun, deleteJob, type RunnerConfig } from "./BackendToRunnerClient";
 import { hasRun, openRun, publish, subscribe } from "./RunHub";
 
-export interface PolyptychOptions {
-  runner: RunnerConfig;   // where the runner service is and how to authenticate to it
-  database: PolyptychDatabase;
+export interface PolyptychHostAuth {
+  getUserId: (req: Request) => string | null | Promise<string | null>;
+  canPublishPreset: (req: Request, pageId: string) => boolean | Promise<boolean>;
 }
 
-export default function PolyptychRouter({ runner, database }: PolyptychOptions): Router {
+export interface PolyptychOptions {
+  runner?: RunnerConfig;  // omitted while integrating the editor without execution
+  database: PolyptychDatabase;
+  auth?: PolyptychHostAuth;
+  editorAssetsDir?: string; // optional absolute directory for single-server hosts
+}
+
+export default function PolyptychRouter({ runner, database, auth, editorAssetsDir }: PolyptychOptions): Router {
   // Express index calls this and concats apiBase there
   const router = express.Router();
-  // editor entry point built by polyptych_frontend/build.mjs
-  // at the designed url (${apiBase}/assets/editor/).
-  // redirects to assets/editor to the built html in /_dist.
-  const editorDist = path.join(import.meta.dirname, "../../polyptych_frontend/_dist/editor");
-  router.use("/assets/editor", express.static(editorDist));
+  // Split frontend/backend hosts serve assets on the frontend. The standalone
+  // development server can explicitly opt into serving its local editor bundle.
+  if (editorAssetsDir) router.use('/assets/editor', express.static(editorAssetsDir));
   // JSON bodies for the API routes; parsed here so the host app doesn't have to.
   router.use(express.json({ limit: "1mb" }));
 
@@ -28,6 +32,7 @@ export default function PolyptychRouter({ runner, database }: PolyptychOptions):
   // forwarded to RunHub with pumpRun and later read on subscribe when the getRunOutputSSE 
   // req arrives from the frontend
   function routePostRunReq(req: Request, res: Response) {
+    if (!runner) { res.status(503).json({ error: 'RUNNER_NOT_CONFIGURED' }); return; }
     const body = req.body as RunRequest;
     if (!body?.snapshot) { res.status(400).json({ error: "INVALID_WORKSPACE" }); return; }
 
@@ -75,6 +80,7 @@ export default function PolyptychRouter({ runner, database }: PolyptychOptions):
 
 
   async function routePostRunCancel(req: Request, res: Response) {
+    if (!runner) { res.status(503).json({ error: 'RUNNER_NOT_CONFIGURED' }); return; }
     const runId = String(req.params.id);
     if (!hasRun(runId)) {res.sendStatus(404); return;}
     const deleteRes = await deleteJob(runner, runId);
@@ -85,6 +91,16 @@ export default function PolyptychRouter({ runner, database }: PolyptychOptions):
 
   
   // ----- Workspace and files -----
+  router.get(API_URLS.pageAccess(':pageId'), async (req, res) => {
+    const userId = auth ? await auth.getUserId(req) : null;
+    const data: PageAccessData = {
+      userId,
+      canPublishPreset: userId !== null && !!auth
+        && await auth.canPublishPreset(req, String(req.params.pageId)),
+    };
+    res.set('Cache-Control', 'no-store').json(data);
+  });
+
   async function routeGetPagePreset(req: Request, res: Response) {
     const id = String(req.params.pageId);
     const preset = await database.presets.get(id);
