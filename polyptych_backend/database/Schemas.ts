@@ -1,24 +1,21 @@
 import { Schema } from 'mongoose';
 import type { PagePresetData, UserFilesData } from 'polyptych_contracts';
 
-// Dates and Mongo document metadata stay backend-only.
-export interface PagePresetRecord extends PagePresetData {
-  createdAt: Date;
-  updatedAt: Date;
-}
 
-export interface UserFilesRecord extends UserFilesData {
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const workspaceFileSchema = new Schema({
+// Shared nested file content; these schemas do not create separate collections.
+const fileContentFields = {
   id: { type: String, required: true },
   name: { type: String, required: true },
-  text: { type: String, default: '' }, // Empty source/data files are valid.
+  text: { type: String, default: '' },
+};
+
+const fileContentSchema = new Schema(fileContentFields, { _id: false });
+const workspaceFileSchema = new Schema({
+  ...fileContentFields,
   readOnly: { type: Boolean, default: false },
 }, { _id: false });
 
+// Complete snapshot embedded in the preset, also used by the run contracts.
 const snapshotSchema = new Schema({
   schemaVersion: { type: Number, enum: [1], required: true },
   language: { type: String, enum: ['python', 'javascript'], required: true },
@@ -28,6 +25,12 @@ const snapshotSchema = new Schema({
   files: { type: [workspaceFileSchema], required: true, default: undefined },
 }, { _id: false });
 
+
+// Dates and Mongo document metadata stay backend-only.
+export interface PagePresetRecord extends PagePresetData {
+  createdAt: Date;
+  updatedAt: Date;
+}
 export const pagePresetSchema = new Schema<PagePresetRecord>({
   pageId: { type: String, required: true },
   snapshot: { type: snapshotSchema, required: true },
@@ -38,15 +41,16 @@ export const pagePresetSchema = new Schema<PagePresetRecord>({
 
 pagePresetSchema.index({ pageId: 1 }, { unique: true });
 
-const userFileSchema = new Schema({
-  id: { type: String, required: true },
-  text: { type: String, default: '' },
-}, { _id: false });
-
+// ----- saved user files -----
+// Each record owns its complete editable file set, including names.
+export interface UserFilesRecord extends UserFilesData {
+  createdAt: Date;
+  updatedAt: Date;
+}
 export const userFilesSchema = new Schema<UserFilesRecord>({
   pageId: { type: String, required: true },
   userId: { type: String, required: true },
-  files: { type: [userFileSchema], required: true, default: undefined },
+  files: { type: [fileContentSchema], required: true, default: undefined },
   saveVersion: { type: Number, required: true },
 }, { timestamps: true, versionKey: false });
 

@@ -4,13 +4,15 @@ import {
   type PagePresetRecord, type UserFilesRecord,
 } from './Schemas';
 
-// Compile schemas on the host's connection, then inject these models into DAOs.
+// index both subdbs under the connection and compile schemas
+// forwarded by index::createDatabase to host, injected into the respective dao
 export function databaseModels(connection: Connection) {
-  // connection.models name, schema, collection name
-  const presets = (connection.models.PolyptychPreset as Model<PagePresetRecord> | undefined)
+ 
+  const presets = (connection.models.PolyptychPreset as Model<PagePresetRecord>|undefined)
+                                      // connection.models name, schema, collection name
     ?? connection.model<PagePresetRecord>('PolyptychPreset', pagePresetSchema, 'presets');
   
-  const userFiles = (connection.models.PolyptychUserFiles as Model<UserFilesRecord> | undefined)
+  const userFiles = (connection.models.PolyptychUserFiles as Model<UserFilesRecord>|undefined)
     ?? connection.model<UserFilesRecord>('PolyptychUserFiles', userFilesSchema, 'userfiles');
 
     return { presets, userFiles };

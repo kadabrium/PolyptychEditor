@@ -4,10 +4,12 @@ import dotenv from 'dotenv';
 import BackendToRunnerRouter from './BackendToRunnerRouter';
 
 // Standalone express server for docker runner on Droplet host
+// where BackendToRunnerRouter listens for calls from BackendToRunnerClient
+// plugged into host site. 
+// Currently set to accept all calls with the SECRET, not a particular url.
 
 // Keep runner configuration at the package root, independent of launch directory.
 dotenv.config({ path: path.join(import.meta.dirname, '../.env'), quiet: true });
-
 const app = express();
 
 const runnerSecret = process.env.RUNNER_SECRET;
