@@ -11,6 +11,7 @@
     "build": "npm run build -w polyptych_frontend",
     "watch": "npm run watch -w polyptych_frontend",
     "dev": "npm run dev -w polyptych_backend",
+    "start:runner": "npm run start:runner -w polyptych_backend",
     "typecheck": "npm run typecheck --workspaces"
   },
   "dependencies": {
