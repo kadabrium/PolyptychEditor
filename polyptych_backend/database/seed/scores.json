@@ -1,0 +1,32 @@
+{
+  "pageId": "demo-scores",
+  "presetVersion": 1,
+  "manifestFrozen": true,
+  "authorIds": ["placeholder-publisher-001", "placeholder-publisher-002"],
+  "snapshot": {
+    "schemaVersion": 1,
+    "language": "python",
+    "environmentId": "python-basic-v1",
+    "entryFileId": "scores-main",
+    "files": [
+      {
+        "id": "scores-main",
+        "name": "main.py",
+        "text": "import json\nfrom solution import summarize\n\nwith open(\"scores.json\", encoding=\"utf-8\") as source:\n    scores = json.load(source)\n\nprint(summarize(scores))\n",
+        "readOnly": true
+      },
+      {
+        "id": "scores-solution",
+        "name": "solution.py",
+        "text": "def summarize(scores):\n    # Extend the summary with a minimum, maximum, or average.\n    return {\"count\": len(scores), \"total\": sum(scores)}\n",
+        "readOnly": false
+      },
+      {
+        "id": "scores-data",
+        "name": "scores.json",
+        "text": "[12, 18, 25, 30, 15]\n",
+        "readOnly": true
+      }
+    ]
+  }
+}

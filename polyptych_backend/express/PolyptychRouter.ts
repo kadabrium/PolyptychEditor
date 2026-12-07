@@ -1,0 +1,129 @@
+import path from "node:path";
+import express, {type Router, type Request, type Response} from "express";
+import {API_URLS, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted} from "polyptych_contracts";
+import type { PolyptychDatabase } from '../database';
+import { acceptRun, deleteJob, type RunnerConfig } from "./BackendToRunnerClient";
+import { hasRun, openRun, publish, subscribe } from "./RunHub";
+
+export interface PolyptychOptions {
+  runner: RunnerConfig;   // where the runner service is and how to authenticate to it
+  database: PolyptychDatabase;
+}
+
+export default function PolyptychRouter({ runner, database }: PolyptychOptions): Router {
+  // Express index calls this and concats apiBase there
+  const router = express.Router();
+  // editor entry point built by polyptych_frontend/build.mjs
+  // at the designed url (${apiBase}/assets/editor/).
+  // redirects to assets/editor to the built html in /_dist.
+  const editorDist = path.join(import.meta.dirname, "../../polyptych_frontend/_dist/editor");
+  router.use("/assets/editor", express.static(editorDist));
+  // JSON bodies for the API routes; parsed here so the host app doesn't have to.
+  router.use(express.json({ limit: "1mb" }));
+
+  // ----- Run requests -----
+
+  // accept a run request, return runId and send run task to BackendToRunnerClient 
+  // async into background without awaiting here. Async generated event stream is 
+  // forwarded to RunHub with pumpRun and later read on subscribe when the getRunOutputSSE 
+  // req arrives from the frontend
+  function routePostRunReq(req: Request, res: Response) {
+    const body = req.body as RunRequest;
+    if (!body?.snapshot) { res.status(400).json({ error: "INVALID_WORKSPACE" }); return; }
+
+    const accepted: RunAccepted = { runId: crypto.randomUUID() };
+    openRun(accepted.runId);          
+
+    void pumpRun(acceptRun(runner, body, accepted.runId), accepted.runId); 
+    res.status(202).json(accepted);
+  }
+  router.post(API_URLS.runs, routePostRunReq);
+
+  async function pumpRun(events: AsyncIterable<RunEvent>, runId: string) {
+    let lastSeq = -1;
+    try {
+      for await (const e of events) { lastSeq = e.seq; publish(e); }
+    } 
+    catch (err) {
+      console.error("run failed: ", runId, err);
+      publish({ runId, seq: lastSeq + 1, ts: Date.now(), type: "finished",
+        result: { status: "infrastructure_error", exitCode: null, signal: null, snapshotHash: "", truncated: false } });
+    }
+  }
+
+  // stream live outputs/run status via server-sent-events forwarded through RunHub
+  function routeGetRunOutputSSE(req: Request, res: Response) {
+    const runId = String(req.params.id);
+    if (!hasRun(runId)) { res.status(404).json({ error: "RUN_NOT_FOUND" }); return; }
+    // set header params corresponding to sse stream and flush to init connection
+    res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache" }).flushHeaders();
+
+    const sendToStream = (e: RunEvent) => {
+      res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+      if (e.type === "finished") res.end();
+    };
+    // a reconnecting reader sends Last-Event-ID; replay only what it missed
+    const header = Number(req.get("Last-Event-ID"));
+    const after = Number.isInteger(header) ? header : -1;
+    // replays stored events, then listens for live ones
+    const unsubscribe = subscribe(runId, after, sendToStream)!;
+    // res 'close' fires on res.end() and on client disconnect
+    // (req 'close' fires once the request body is read, not when the socket closes)
+    res.on("close", unsubscribe);
+  }
+  router.get(API_URLS.runEvents(":id"), routeGetRunOutputSSE);
+
+
+  async function routePostRunCancel(req: Request, res: Response) {
+    const runId = String(req.params.id);
+    if (!hasRun(runId)) {res.sendStatus(404); return;}
+    const deleteRes = await deleteJob(runner, runId);
+    res.sendStatus(deleteRes? 200: 404);
+    
+  }
+  router.post(API_URLS.runCancel(":id"), routePostRunCancel);
+
+  
+  // ----- Workspace and files -----
+  async function routeGetPagePreset(req: Request, res: Response) {
+    const id = String(req.params.pageId);
+    const preset = await database.presets.get(id);
+    if (!preset) { res.status(404).json({ error: 'PRESET_NOT_FOUND' }); return; }
+    // Return the public DTO, without Mongo document metadata.
+    const data: PagePresetData = {
+      pageId: preset.pageId,
+      snapshot: preset.snapshot,
+      presetVersion: preset.presetVersion,
+      manifestFrozen: preset.manifestFrozen,
+      authorIds: preset.authorIds,
+    };
+    res.json(data);
+  }
+  router.get(API_URLS.pagePreset(':pageId'), routeGetPagePreset);
+
+
+  function routePutWsFiles(req: Request, res: Response) {
+  
+  } 
+  router.put("/projects/:id", routePutWsFiles);
+  
+  function routeGetWsFiles(req: Request, res: Response) {
+  
+  } 
+  router.get("/projects/:id", routeGetWsFiles);
+  
+  function routePostNewWs(req: Request, res: Response) {
+  
+  } 
+  router.post("/projects/", routePostNewWs);
+  
+  // ----- environment, lang and libs -----
+  
+  // ----- runner -----
+  
+  // ----- user session -----
+  
+
+  return router;
+}
+

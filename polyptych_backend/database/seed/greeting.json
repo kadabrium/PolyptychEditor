@@ -1,0 +1,32 @@
+{
+  "pageId": "demo-greeting",
+  "presetVersion": 1,
+  "manifestFrozen": true,
+  "authorIds": ["placeholder-publisher-001"],
+  "snapshot": {
+    "schemaVersion": 1,
+    "language": "python",
+    "environmentId": "python-basic-v1",
+    "entryFileId": "greeting-main",
+    "files": [
+      {
+        "id": "greeting-main",
+        "name": "main.py",
+        "text": "from greeting import greet\n\nwith open(\"name.txt\", encoding=\"utf-8\") as source:\n    name = source.read().strip()\n\nprint(greet(name))\n",
+        "readOnly": true
+      },
+      {
+        "id": "greeting-solution",
+        "name": "greeting.py",
+        "text": "def greet(name):\n    # Edit this function to personalize the greeting.\n    return f\"Hello, {name}!\"\n",
+        "readOnly": false
+      },
+      {
+        "id": "greeting-name",
+        "name": "name.txt",
+        "text": "Ada\n",
+        "readOnly": true
+      }
+    ]
+  }
+}

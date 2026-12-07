@@ -1,0 +1,21 @@
+{
+  "name": "polyptych",
+  "private": true,
+  "description": "Polyptych workspace root: one shared node_modules for the frontend and backend packages",
+  "workspaces": [
+    "polyptych_contracts",
+    "polyptych_frontend",
+    "polyptych_backend"
+  ],
+  "scripts": {
+    "build": "npm run build -w polyptych_frontend",
+    "watch": "npm run watch -w polyptych_frontend",
+    "dev": "npm run dev -w polyptych_backend",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "dependencies": {
+    "mongoose": "^9.13.1",
+    "react-icons": "^5.7.0",
+    "zod": "^4.6.7"
+  }
+}

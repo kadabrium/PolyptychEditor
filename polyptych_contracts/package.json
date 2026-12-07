@@ -1,0 +1,16 @@
+{
+  "name": "polyptych_contracts",
+  "version": "0.0.0",
+  "description": "Types and constants shared by the frontend, backend and runner (design §7, §13)",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

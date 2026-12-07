@@ -1,0 +1,46 @@
+/* 
+ *   .app ───────────────────────────────────────────┐
+ *   │ .file-list │ .main-column                     │
+ *   │            │  .menu-bar     (fixed height)    │
+ *   │            │  .editor-pane  (variable height) │
+ *   │            │  .main-output  (fixed height)    │
+ *   └────────────┴──────────────────────────────────┘
+ *
+ * min-width/min-height: 0 on the flex children lets them shrink below their
+ * content size; without it Monaco's automaticLayout can only grow, never shrink.
+ */
+
+/* Browser defaults (background, text, buttons, scrollbars) follow the OS
+   light/dark preference, matching the 'auto' editor theme. */
+:root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+.app { display: flex; height: 100%; }
+
+.file-list { flex: none; width: 160px; overflow: auto; border-right: 1px solid #8884; }
+.file-list ul { list-style: none; margin: 0; padding: 4px 0; }
+.file-list li { margin: 2px 0; border-radius: 3px; }
+.file-list li.active { background: #8883; box-shadow: inset 3px 0 Highlight; }
+.file-select { display: flex; gap: 4px; align-items: center; width: 100%; padding: 5px 8px;
+               border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-select:focus-visible, .file-actions button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+.file-actions { display: flex; gap: 4px; padding: 0 8px 6px; }
+.file-actions button { padding: 2px 6px; font: inherit; cursor: pointer; }
+.file-actions button:disabled { cursor: default; }
+.file-error { margin: 8px; color: light-dark(#a01515, #ffaaaa); overflow-wrap: anywhere; }
+
+.main-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.menu-bar { flex: none; display: flex; gap: 4px; padding: 4px; border-bottom: 1px solid #8884; }
+
+.editor-pane { flex: 1; min-height: 100px; }
+
+.main-output { flex: none; height: 160px; margin: 0; padding: 8px; overflow: auto;
+               border-top: 1px solid #8884; font: 13px monospace; white-space: pre-wrap; }
+
+/* stdin popup: a native modal <dialog>, centered by the browser over a dimmed backdrop */
+.popup-stdin { padding: 12px; border: 1px solid #8884; border-radius: 6px; }
+.popup-stdin::backdrop { background: #0004; }
+.popup-stdin form { display: flex; flex-direction: column; gap: 8px; }
+.popup-stdin label { display: flex; flex-direction: column; gap: 4px; }
+.popup-stdin textarea { width: min(480px, 80vw); height: 200px; resize: vertical; font: 13px monospace; }
+.popup-stdin-buttons{ align-self: flex-end; display: flex; gap: 4px;}

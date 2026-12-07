@@ -1,0 +1,20 @@
+{
+  "pageId": "singlefile-landing",
+  "presetVersion": 1,
+  "manifestFrozen": true,
+  "authorIds": ["placeholder-publisher-001"],
+  "snapshot": {
+    "schemaVersion": 1,
+    "language": "python",
+    "environmentId": "python-basic-v1",
+    "entryFileId": "singlefile-landing",
+    "files": [
+      {
+        "id": "singlefile-landing",
+        "name": "main.py",
+        "text": "import time\nimport random\n\nprint(time.time())\nprint(random.random())",
+        "readOnly": true
+      }
+    ]
+  }
+}
