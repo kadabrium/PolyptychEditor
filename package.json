@@ -12,6 +12,8 @@
     "watch": "npm run watch -w polyptych_frontend",
     "dev": "npm run dev -w polyptych_backend",
     "start:runner": "npm run start:runner -w polyptych_backend",
+    "share:frontend": "bash share-frontend.sh",
+    "share:backend": "bash share-backend.sh",
     "typecheck": "npm run typecheck --workspaces"
   },
   "dependencies": {
