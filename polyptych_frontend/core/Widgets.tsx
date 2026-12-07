@@ -2,15 +2,16 @@
 import { useRef, useEffect, useState } from 'react';
 import {monaco} from './monaco/monacoSetup';
 import { fileText } from './monaco/models';
-import { type RunRequest } from 'polyptych_contracts';
-import { useWorkspace, useEditorSettings, useRun, toSnapshot, applyRunEvent, appendStatus, selectFile } from './Store';
+import { LANGUAGES, type RunRequest } from 'polyptych_contracts';
+import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, applyRunEvent, appendStatus, selectFile } from './Store';
 import { postRunRequest, getRunOutputSSE, postRunCancel } from './ApiClient';
 export type Editor = monaco.editor.IStandaloneCodeEditor;
 
 // All UI widgets to be assembled in main
 
-// One editor switches between long-lived file models. Models own text/undo;
-// this view retains cursor, selection, and scroll separately for each model.
+// Main Monaco import. Multi file is implemented as one "editor" switching
+// between file "model + viewstate" each with their own text.
+// retains undo, cursor, selection, and scroll separately for files.
 export function EditorPane({ model, onReady }: { model: monaco.editor.ITextModel; onReady: (editor: Editor|null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const instance = useRef<Editor|null>(null);
@@ -47,14 +48,94 @@ export function EditorPane({ model, onReady }: { model: monaco.editor.ITextModel
 }
 
 
-export function MenuBar() {
-  //const [runId, setRunId] = use
+// Common: New file // Save remote, Save local(download) //
+// Conditional: Publish preset, update preset
+export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => void }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const readOnly = useEditorSettings(s => s.readOnly);
+  const pageId = usePageContext(s => s.pageId);
+  const canPublishPreset = usePageContext(s => s.canPublishPreset);
+  const manifestFrozen = usePageContext(s => s.manifestFrozen);
+  const metadataError = usePageContext(s => s.metadataError);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (menu.current && event.target instanceof Node && !menu.current.contains(event.target)) {
+        menu.current.open = false;
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, []);
+
+  function closeMenu() {
+    if (menu.current) {
+      menu.current.open = false;
+      menu.current.querySelector('summary')?.focus();
+    }
+  }
+
+  function newFile() {
+    const language = LANGUAGES[useWorkspace.getState().language];
+    const name = window.prompt('New file name:', `untitled${language.sourceExtension}`);
+    if (name === null) { closeMenu(); return; }
+    try {
+      onNewFile(name);
+      setError(null);
+      closeMenu();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function downloadWorkspace() {
+    try {
+      const snapshot = toSnapshot(fileText);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${(pageId || 'workspace').replace(/[^A-Za-z0-9_.-]/g, '_')}.polyptych.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setError(null);
+      closeMenu();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  return <details ref={menu} className="file-menu" onKeyDown={event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeMenu(); }
+  }}>
+    <summary>File</summary>
+    <div className="file-menu-popup" role="group" aria-label="File actions">
+      <button type="button" onClick={newFile} disabled={readOnly}>New file…</button>
+      <hr />
+      <button type="button" disabled title="Remote saving is not connected yet.">Save remote</button>
+      <button type="button" onClick={downloadWorkspace} title="Download the complete workspace as JSON.">
+        Save local (download)
+      </button>
+      {canPublishPreset && manifestFrozen !== null && <>
+        <hr />
+        <button type="button" disabled title="Preset publishing is not connected yet.">
+          {manifestFrozen ? 'Update preset' : 'Publish preset'}
+        </button>
+      </>}
+      {metadataError && <p className="file-menu-error" role="status">{metadataError}</p>}
+      {error && <p className="file-menu-error" role="alert">{error}</p>}
+    </div>
+  </details>;
+}
+
+
+export function MenuBar({ onNewFile }: { onNewFile: (name: string) => void }) {
   // for disabling run button from 202 id received to 'finished' event
   const running = useRun(s => s.runId !== null && s.result === null);
 
-  const stdin = useRun(s => s.stdin);
-
-
+  //const stdin = useRun(s => s.stdin);
 
   // ----- menu bar methods -----
 
@@ -101,11 +182,13 @@ export function MenuBar() {
 
 return (<div className="menu-bar">
 
+  <MenuFileDropdown onNewFile={onNewFile} />
   <button onClick={run} disabled={running}>Run</button>
   <button onClick={stop}>Stop</button>
   <button onClick={editStdin}>Input (stdin)...</button>
   <button onClick={clearTerminal}>Clear Output </button>
-
+  
+  {/* Input dialog */}
   <dialog ref={stdinDialog} className="popup-stdin">
   <form method="dialog">
     <label>
@@ -134,7 +217,8 @@ export function FileList({ onRename, onDelete }: {
   const [error, setError] = useState<string|null>(null);
 
   function rename(fileId: string, name: string) {
-    const replacement = window.prompt('Rename file (imports are not updated automatically):', name);
+    // currently out-of-page dialog 
+    const replacement = window.prompt('Rename file:', name);
     if (replacement === null) return;
     try { onRename(fileId, replacement); setError(null); }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
@@ -147,21 +231,24 @@ export function FileList({ onRename, onDelete }: {
   }
 
   return (<nav className="file-list" aria-label="Workspace files">
-    <ul>
-      {files.map(file => <li key={file.id} className={file.id === activeFileId ? 'active' : undefined}>
+    {/* each file name wrapped in button, with focus toggle and readonly marker */}
+    <ul>{files.map(file => 
+      <li key={file.id} className={file.id === activeFileId ? 'active' : undefined}>
         <button type="button" className="file-select" aria-current={file.id === activeFileId ? 'true' : undefined}
           title={file.name} onClick={() => { selectFile(file.id); setError(null); }}>
           <span className="file-name">{file.name}</span>
           {file.readOnly && <span aria-label="Read-only">🔒</span>}
         </button>
+        {/* overlaying rename and delete buttons for focused file */}
         {file.id === activeFileId && !file.readOnly && !readOnly && <div className="file-actions">
           <button type="button" aria-label={`Rename ${file.name}`} onClick={() => rename(file.id, file.name)}>Rename</button>
           <button type="button" aria-label={`Delete ${file.name}`} disabled={file.id === entryFileId}
             title={file.id === entryFileId ? 'The run entry file cannot be deleted.' : `Delete ${file.name}`}
             onClick={() => remove(file.id, file.name)}>Delete</button>
         </div>}
-      </li>)}
-    </ul>
+      </li>
+    )}</ul>
+
     {error && <p className="file-error" role="alert">{error}</p>}
 
 </nav>);}

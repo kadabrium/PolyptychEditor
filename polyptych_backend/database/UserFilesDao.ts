@@ -12,7 +12,8 @@ export class UserFilesDao {
   get(pageId: string, userId: string): Promise<UserFilesRecord|null> {
     return this.model.findOne({ pageId, userId }).lean<UserFilesRecord>().exec();
   }
-
+  
+  // Contents of full workspace
   // Resolve current locked contents without restoring files the user deleted.
   async getWorkspace(pageId: string, userId: string | null): Promise<PageWorkspaceData | null> {
     const preset = await this.presets.get(pageId);

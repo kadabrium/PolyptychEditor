@@ -9,7 +9,7 @@ import { runJob } from "../runner_core/DockerRunner";
 // In dev_host mode this set of runner urls are served on the same Express.
 
 export interface RunnerRouterOptions {
-  secret: string;   // shared with the host backend's RunnerConfig
+  secret: string; // shared with the host backend
 }
 
 // Hashing gives both sides the same length, so timingSafeEqual can compare them
@@ -38,22 +38,22 @@ export default function BackendToRunnerRouter({ secret }: RunnerRouterOptions): 
     }
     res.set({ "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" }).flushHeaders();
 
-    // The run lives as long as this response: stops if the backend disconnects
-    // ('close' also fires after a normal res.end(); aborting then changes nothing.)
+    // The run lives as long as this response. stops if the backend disconnects
+    // ('close' also fires after a normal res.end(), aborting then changes nothing.)
     const abortCtrl = new AbortController();
     aborters.set(job.runId, abortCtrl);
     res.on("close", () => abortCtrl.abort("disconnected"));
 
     try {
       for await (const e of runJob(job, abortCtrl.signal)) {
-        if (abortCtrl.signal.aborted && abortCtrl.signal.reason === "disconnected") break;   // leaving the loop ends the generator
+        if (abortCtrl.signal.aborted && abortCtrl.signal.reason === "disconnected") break;
         res.write(JSON.stringify(e) + "\n");
       }
       res.end();
     } 
     catch (err) {
       console.error("job failed", job.runId, err);
-      res.destroy();   // the client sees a cut stream and reports infrastructure_error
+      res.destroy();
     }
     finally {
       aborters.delete(job.runId);

@@ -1,11 +1,13 @@
 import axios from "axios";
-import { API_URLS, type PagePresetData, type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
+import { API_URLS, type PageAccessData, type PagePresetData, type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
 
 // The importing host supplies the API URL independently of the editor assets.
-// The pathname fallback keeps direct links to the standalone demo working.
+// fallback keeps direct links to the standalone demo
 export const API_BASE = (new URLSearchParams(location.search).get('apiBase')
   ?? location.pathname.replace(/\/assets\/.*$/, '')).replace(/\/+$/, '');
+
 const api = axios.create({ baseURL: API_BASE, withCredentials: true });
+
 
 export async function postRunRequest(req: RunRequest): Promise<RunAccepted> {
   const res = await api.post<RunAccepted>(API_URLS.runs, req);
@@ -48,7 +50,18 @@ export async function postRunCancel(runId: string) {
   return res.status;  
 }
 
-export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData> {
-  const res = await api.get<PagePresetData>(API_URLS.pagePreset(pageId), { signal });
+export async function getPageAccess(pageId: string, signal?: AbortSignal): Promise<PageAccessData> {
+  const res = await api.get<PageAccessData>(API_URLS.pageAccess(pageId), { signal });
   return res.data;
+}
+
+export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData | null> {
+  try {
+    const res = await api.get<PagePresetData>(API_URLS.pagePreset(pageId), { signal });
+    return res.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404
+      && error.response.data?.error === 'PRESET_NOT_FOUND') return null;
+    throw error;
+  }
 }

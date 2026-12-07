@@ -1,12 +1,12 @@
 "use client"
 import "./main.css"
 import {monaco} from './monaco/monacoSetup';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorPane, MenuBar, OutputPane, FileList, type Editor } from './Widgets';
 import { createFileModel, fileModel, fileLanguage } from './monaco/models';
-import { useWorkspace, useEditorSettings, loadWorkspace, renameFile, removeFile } from './Store';
-import { getPagePreset } from './ApiClient';
+import { useWorkspace, useEditorSettings, usePageContext, loadWorkspace, addFile, renameFile, removeFile, selectFile } from './Store';
+import { getPageAccess, getPagePreset } from './ApiClient';
 import type { WorkspaceSnapshot } from 'polyptych_contracts';
 
 // Entry point of the editor UI inside the iframe. Contains both imported Monaco
@@ -25,6 +25,7 @@ function App() {
   const [editor, setEditor] = useState<Editor|null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string|null>(null);
+  const workspaceModels = useRef(new Set<monaco.editor.ITextModel>());
   // WorkspaceSnapshot
   const activeFileId = useWorkspace(s => s.activeFileId);
   const fileReadOnly = useWorkspace(s => s.files.find(file => file.id === s.activeFileId)?.readOnly ?? false);
@@ -44,21 +45,41 @@ function App() {
     }
 
     const controller = new AbortController();
-    const models: monaco.editor.ITextModel[] = [];
+    const models = workspaceModels.current;
     async function loadPreset() {
       try {
-        const snapshot: WorkspaceSnapshot = params.get('loadPreset') === 'false'
-          ? {
+        const loadPresetContents = params.get('loadPreset') !== 'false';
+        const [presetResult, accessResult] = await Promise.allSettled([
+          getPagePreset(pageId!, controller.signal),
+          getPageAccess(pageId!, controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        const preset = presetResult.status === 'fulfilled' ? presetResult.value : undefined;
+        const access = accessResult.status === 'fulfilled' ? accessResult.value : null;
+        const metadataErrors = [
+          ...(presetResult.status === 'rejected' ? ['Preset status could not be loaded.'] : []),
+          ...(accessResult.status === 'rejected' ? ['Publishing permissions could not be loaded.'] : []),
+        ];
+        usePageContext.setState({
+          pageId,
+          userId: access?.userId ?? null,
+          canPublishPreset: access?.canPublishPreset ?? false,
+          presetVersion: preset?.presetVersion ?? null,
+          manifestFrozen: preset === undefined ? null : preset?.manifestFrozen ?? false,
+          metadataError: metadataErrors.length ? metadataErrors.join(' ') : null,
+        });
+        if (loadPresetContents && presetResult.status === 'rejected') throw presetResult.reason;
+        const snapshot: WorkspaceSnapshot = loadPresetContents && preset
+          ? preset.snapshot
+          : {
             schemaVersion: 1, language: 'python', environmentId: 'python-basic-v1',
             entryFileId: 'main', files: [{ id: 'main', name: 'main.py', text: '' }],
-          }
-          : (await getPagePreset(pageId!, controller.signal)).snapshot;
-        if (controller.signal.aborted) return;
+          };
         if (!snapshot.files.some(file => file.id === snapshot.entryFileId)) {
           throw new Error('The preset entry file is missing.');
         }
         for (const file of snapshot.files) {
-          models.push(createFileModel(file.id, file.text, fileLanguage(file.name, snapshot.language)));
+          models.add(createFileModel(file.id, file.text, fileLanguage(file.name, snapshot.language)));
         }
         loadWorkspace(snapshot);
         setLoading(false);
@@ -73,6 +94,7 @@ function App() {
     return () => {
       controller.abort();
       for (const model of models) if (!model.isDisposed()) model.dispose();
+      models.clear();
     };
   }, []);
 
@@ -88,6 +110,19 @@ function App() {
     editor?.updateOptions({ readOnly: readOnly || fileReadOnly });
   }, [editor, readOnly, fileReadOnly]);
 
+  function newWorkspaceFile(name: string) {
+    const previousFileId = useWorkspace.getState().activeFileId;
+    const file = addFile(name);
+    try {
+      const model = createFileModel(file.id, '', fileLanguage(file.name, useWorkspace.getState().language));
+      workspaceModels.current.add(model);
+    } catch (error) {
+      removeFile(file.id);
+      selectFile(previousFileId);
+      throw error;
+    }
+  }
+
   function renameWorkspaceFile(fileId: string, name: string) {
     const renamed = renameFile(fileId, name);
     const model = fileModel(fileId);
@@ -100,6 +135,7 @@ function App() {
     if (model) {
       if (editor?.getModel() === model) editor.setModel(null);
       model.dispose();
+      workspaceModels.current.delete(model);
     }
   }
 
@@ -109,7 +145,7 @@ function App() {
   return (<div className="app">
     <FileList onRename={renameWorkspaceFile} onDelete={deleteWorkspaceFile}/>
     <div className="main-column">
-      <MenuBar/>
+      <MenuBar onNewFile={newWorkspaceFile}/>
       <EditorPane model={fileModel(activeFileId)!} onReady={setEditor} />
       <OutputPane/>
     </div>

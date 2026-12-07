@@ -3,8 +3,12 @@ import {
   type PagePresetData, type UserFileData, type WorkspaceSnapshot,
 } from 'polyptych_contracts';
 
-// Personal files replace the entire editable set; locked IDs and names are fixed.
-export function validateUserFiles(preset: PagePresetData, files: UserFileData[]): void {
+// initial preset may contain editable files, but on subsequent retrieval
+// user files of same name should override them; locked files are still
+// from the preset.
+
+// validate and extract names and ids
+export function validateUserFiles(preset: PagePresetData, files: UserFileData[]) {
   const locked = preset.snapshot.files.filter(file => file.readOnly);
   const ids = new Set(locked.map(file => file.id));
   const names = new Set(locked.map(file => file.name.toLowerCase()));
@@ -25,15 +29,17 @@ export function validateUserFiles(preset: PagePresetData, files: UserFileData[])
   }
 }
 
-// Use null only before the first save; an empty saved set must not restore starters.
-// The same composition can be used for a run with unsaved personal files.
-export function composeWorkspace(
-  preset: PagePresetData, files: UserFileData[] | null,
-): WorkspaceSnapshot {
+// full workspace: preset readonly files and user other files
+// (same composition can be used for a run with unsaved personal files)
+export function composeWorkspace(preset: PagePresetData, files: UserFileData[]|null): 
+  WorkspaceSnapshot {
+  // Use null only before the first save; an empty saved set must not restore starters.
   if (files === null) {
     return { ...preset.snapshot, files: preset.snapshot.files.map(file => ({ ...file })) };
   }
   validateUserFiles(preset, files);
+
+  
   return {
     ...preset.snapshot,
     files: [

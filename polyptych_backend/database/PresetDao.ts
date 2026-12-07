@@ -2,7 +2,7 @@ import { mongo, type Model } from 'mongoose';
 import type { SavePagePresetRequest, WorkspaceSnapshot } from 'polyptych_contracts';
 import type { PagePresetRecord } from './Schemas';
 
-// Once published, only read-only file text may change.
+// Once a preset is initially published, only read-only file text may change
 function isPublishedUpdate(before: WorkspaceSnapshot, after: WorkspaceSnapshot): boolean {
   if (before.schemaVersion !== after.schemaVersion || before.language !== after.language
     || before.environmentId !== after.environmentId || before.entryFileId !== after.entryFileId

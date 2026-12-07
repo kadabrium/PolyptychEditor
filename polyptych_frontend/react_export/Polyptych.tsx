@@ -7,7 +7,7 @@ export interface PolyptychProps {
   editorUrl?: string;
   /** Root-relative or absolute mount URL of the host's Polyptych API. */
   apiBase?: string;
-  /** Start with an empty main.py instead of requesting a page preset. */
+  /** Start with empty main.py contents; still check preset status and host permissions. */
   loadPreset?: boolean;
   className?: string;
   style?: CSSProperties;

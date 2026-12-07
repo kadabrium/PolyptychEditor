@@ -3,31 +3,47 @@ import { create } from 'zustand';
 import {
   DEFAULT_EDITOR_SETTINGS,
   DEFAULT_EDITOR_LIMITS, LANGUAGES, SHARED_RESERVED_NAMES,
-  type EditorSettings, type RunEvent, type RunResult, type WorkspaceFile, type WorkspaceSnapshot,
+  type EditorSettings, type PageAccessData, type RunEvent, type RunResult, type WorkspaceFile, type WorkspaceSnapshot,
 } from 'polyptych_contracts';
 
-// Zustand stores for the iframe app, one per contract DTO.
-// Read in components with a selector:  const lang = useWorkspace(s => s.language);
-// Write from anywhere with setState:   useWorkspace.setState({ language: 'python' });
+// Zustand stores one per contract DTO.
 // Plain fields need no setter actions; add actions only where an update has logic.
+
+// ----- Host page access and preset status -----
+// Publication comes from the preset record, not from the current editor files.
+export interface PageContextState extends PageAccessData {
+  pageId: string | null;
+  presetVersion: number | null;
+  manifestFrozen: boolean | null; // null: unknown; false: missing or draft preset
+  metadataError: string | null;
+}
+
+export const usePageContext = create<PageContextState>()(() => ({
+  pageId: null,
+  userId: null,
+  canPublishPreset: false,
+  presetVersion: null,
+  manifestFrozen: null,
+  metadataError: null,
+}));
 
 // ----- WorkspaceSnapshot -----
 // The snapshot minus file text and schemaVersion. Monaco models hold the text
 // (monaco/models.ts), so typing doesn't update React state; toSnapshot reads
 // the text only when a request is built.
 export type FileMeta = Omit<WorkspaceFile, 'text'>;
-export type WorkspaceState = Omit<WorkspaceSnapshot, 'files' | 'schemaVersion'> & 
+export type WorkspaceState = Omit<WorkspaceSnapshot, 'files'|'schemaVersion'> & 
   { files: FileMeta[]; activeFileId: string };
 
 export const useWorkspace = create<WorkspaceState>()(() => ({
   language: 'python',
   environmentId: 'python-basic-v1',  // M1: one fixed profile; later from GET /environments
-  entryFileId: '',                  // populated from the page preset before rendering the editor
+  entryFileId: '', // populated from the page preset before rendering the editor
   activeFileId: '',
   files: [],
 }));
 
-// Models are populated first by the loader; the store retains metadata only.
+// Editor Models are populated first by the loader; the store retains metadata only.
 export function loadWorkspace(snapshot: WorkspaceSnapshot) {
   const { language, environmentId, entryFileId, templateId } = snapshot;
   useWorkspace.setState({
@@ -49,8 +65,7 @@ function editableFile(fileId: string): FileMeta {
   return file;
 }
 
-export function renameFile(fileId: string, requestedName: string): FileMeta {
-  const file = editableFile(fileId);
+function validatedFileName(requestedName: string, fileId?: string): string {
   const { files, language, entryFileId } = useWorkspace.getState();
   const descriptor = LANGUAGES[language];
   const name = requestedName.trim();
@@ -75,6 +90,22 @@ export function renameFile(fileId: string, requestedName: string): FileMeta {
   if (files.some(other => other.id !== fileId && other.name.toLowerCase() === foldedName)) {
     throw new Error('A file with this name already exists.');
   }
+  return name;
+}
+
+export function addFile(requestedName: string): FileMeta {
+  if (useEditorSettings.getState().readOnly) throw new Error('This workspace is read-only.');
+  const { files } = useWorkspace.getState();
+  if (files.length >= DEFAULT_EDITOR_LIMITS.maxFiles) throw new Error('The workspace file limit has been reached.');
+  const file = { id: crypto.randomUUID(), name: validatedFileName(requestedName) };
+  useWorkspace.setState({ files: [...files, file], activeFileId: file.id });
+  return file;
+}
+
+export function renameFile(fileId: string, requestedName: string): FileMeta {
+  const file = editableFile(fileId);
+  const name = validatedFileName(requestedName, fileId);
+  const { files } = useWorkspace.getState();
   const renamed = { ...file, name };
   useWorkspace.setState({ files: files.map(other => other.id === fileId ? renamed : other) });
   return renamed;
@@ -106,12 +137,13 @@ export function toSnapshot(textOf: (fileId: string) => string): WorkspaceSnapsho
 // ----- EditorSettings -----
 export const useEditorSettings = create<EditorSettings>()(() => ({ ...DEFAULT_EDITOR_SETTINGS }));
 
+
 // ----- RunRequest / RunAccepted / RunEvent -----
 export interface RunState {
-  stdin: string;             // RunRequest.stdin
-  runId: string | null;      // RunAccepted.runId of the current run
-  output: string;            // stdout/stderr text from RunEvents, in seq order
-  result: RunResult | null;  // from the 'finished' RunEvent
+  stdin: string;  // RunRequest.stdin
+  runId: string|null; // RunAccepted.runId of the current run
+  output: string;   // stdout/stderr text from RunEvents
+  result: RunResult|null;  // from the 'finished' RunEvent
 }
 
 export const useRun = create<RunState>()(() => ({
@@ -127,7 +159,7 @@ export function appendStatus(line: string) {
   useRun.setState({ output: output + (output === '' || output.endsWith('\n') ? '' : '\n') + `> ${line}\n` });
 }
 
-// Applies one streamed RunEvent to the run state & update output pane.
+// applies one streamed RunEvent to the run state & update output pane
 export function applyRunEvent(e: RunEvent) {
   switch (e.type) {
     case 'queued':   appendStatus('Queued'); break;

@@ -26,10 +26,11 @@ const snapshotSchema = new Schema({
 }, { _id: false });
 
 
-// Dates and Mongo document metadata stay backend-only.
+// ----- preset -----
 export interface PagePresetRecord extends PagePresetData {
   createdAt: Date;
   updatedAt: Date;
+  // Dates and Mongo document metadata stay backend-only
 }
 export const pagePresetSchema = new Schema<PagePresetRecord>({
   pageId: { type: String, required: true },
@@ -42,7 +43,7 @@ export const pagePresetSchema = new Schema<PagePresetRecord>({
 pagePresetSchema.index({ pageId: 1 }, { unique: true });
 
 // ----- saved user files -----
-// Each record owns its complete editable file set, including names.
+// Editable file set for a {workspace, user}
 export interface UserFilesRecord extends UserFilesData {
   createdAt: Date;
   updatedAt: Date;
