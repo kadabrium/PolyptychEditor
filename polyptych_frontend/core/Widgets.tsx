@@ -1,9 +1,10 @@
 "use client"
 import { useRef, useEffect, useState } from 'react';
 import {monaco} from './monaco/monacoSetup';
-import { fileText } from './monaco/models';
+import { fileText } from './monaco/EditorModels';
 import { LANGUAGES, type RunRequest } from 'polyptych_contracts';
-import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, applyRunEvent, appendStatus, selectFile } from './Store';
+import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, 
+  applyRunEvent, appendStatus, selectFile } from './Store';
 import { postRunRequest, getRunOutputSSE, postRunCancel } from './ApiClient';
 export type Editor = monaco.editor.IStandaloneCodeEditor;
 
@@ -44,7 +45,9 @@ export function EditorPane({ model, onReady }: { model: monaco.editor.ITextModel
     else { editor.setPosition({ lineNumber: 1, column: 1 }); editor.setScrollTop(0); editor.setScrollLeft(0); }
     editor.focus();
   }, [model]);
+  
   return <div ref={box} className="editor-pane" />;
+
 }
 
 
@@ -57,18 +60,9 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
   const canPublishPreset = usePageContext(s => s.canPublishPreset);
   const manifestFrozen = usePageContext(s => s.manifestFrozen);
   const metadataError = usePageContext(s => s.metadataError);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    function closeOutside(event: PointerEvent) {
-      if (menu.current && event.target instanceof Node && !menu.current.contains(event.target)) {
-        menu.current.open = false;
-      }
-    }
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, []);
-
+  const [error, setError] = useState<string|null>(null);
+  
+  // close menu when clicking blank spot
   function closeMenu() {
     if (menu.current) {
       menu.current.open = false;
@@ -76,19 +70,32 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
     }
   }
 
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (menu.current && event.target instanceof Node && !menu.current.contains(event.target)) {
+        closeMenu();//menu.current.open = false;
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, []);
+
+
   function newFile() {
-    const language = LANGUAGES[useWorkspace.getState().language];
-    const name = window.prompt('New file name:', `untitled${language.sourceExtension}`);
+    const lang = LANGUAGES[useWorkspace.getState().language].sourceExtension;
+    const name = window.prompt('New file name:', `untitled${lang}`);
     if (name === null) { closeMenu(); return; }
     try {
       onNewFile(name);
       setError(null);
       closeMenu();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+    } 
+    catch (e) {
+      setError(e instanceof Error? e.message : String(e));
     }
   }
 
+  // download to local user machine
   function downloadWorkspace() {
     try {
       const snapshot = toSnapshot(fileText);
@@ -105,6 +112,10 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     }
+  }
+  // upload to server and db
+  function uploadWorkspace() {
+
   }
 
   return <details ref={menu} className="file-menu" onKeyDown={event => {
@@ -127,8 +138,7 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
       {metadataError && <p className="file-menu-error" role="status">{metadataError}</p>}
       {error && <p className="file-menu-error" role="alert">{error}</p>}
     </div>
-  </details>;
-}
+</details>;}
 
 
 export function MenuBar({ onNewFile }: { onNewFile: (name: string) => void }) {

@@ -4,9 +4,9 @@ import {monaco} from './monaco/monacoSetup';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorPane, MenuBar, OutputPane, FileList, type Editor } from './Widgets';
-import { createFileModel, fileModel, fileLanguage } from './monaco/models';
+import { createFileModel, fileModel, fileLanguage } from './monaco/EditorModels';
 import { useWorkspace, useEditorSettings, usePageContext, loadWorkspace, addFile, renameFile, removeFile, selectFile } from './Store';
-import { getPageAccess, getPagePreset } from './ApiClient';
+import { getPageAccessMode, getPagePreset } from './ApiClient';
 import type { WorkspaceSnapshot } from 'polyptych_contracts';
 
 // Entry point of the editor UI inside the iframe. Contains both imported Monaco
@@ -51,7 +51,7 @@ function App() {
         const loadPresetContents = params.get('loadPreset') !== 'false';
         const [presetResult, accessResult] = await Promise.allSettled([
           getPagePreset(pageId!, controller.signal),
-          getPageAccess(pageId!, controller.signal),
+          getPageAccessMode(pageId!, controller.signal),
         ]);
         if (controller.signal.aborted) return;
         const preset = presetResult.status === 'fulfilled' ? presetResult.value : undefined;

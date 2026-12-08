@@ -1,6 +1,8 @@
 node_modules/
 dist/
 _dist/
+scripts/
+*.sh
 .env
 .env.*
 *.tsbuildinfo

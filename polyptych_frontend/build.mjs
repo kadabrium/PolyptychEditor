@@ -2,14 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-// Bundles the browser code into plain static files under dist/. There is no
+// Bundles the browser code into plain static files under _dist/. There is no
 // frontend server: the backend serves dist/ (see polyptych_backend/index.ts).
 
 //   dist/editor/  the editor app that runs inside the iframe (Monaco)
 //   dist/host/    the debug landing page (dev_host/)
 
-// Usage: node build.mjs [--watch] [--editor-only] [--editor-outdir=PATH]
+// Usage: node build.mjs [--watch] [--dev] [--reuse] [--editor-only] [--editor-outdir=PATH]
 // PATH is relative to this package, so npm workspace commands behave consistently.
+// --reuse serves an existing build unchanged; rebuild explicitly after source edits.
 
 // esbuild's native binary crashes (SIGBUS) when executed from the NTFS volume,
 // so on macOS use the copy on the Mac drive. Its version must match the esbuild
@@ -18,26 +19,35 @@ const MAC_ESBUILD = '/usr/local/bin/@esbuild/darwin-x64/bin/esbuild';
 if (process.platform === 'darwin' && !process.env.ESBUILD_BINARY_PATH && fs.existsSync(MAC_ESBUILD)) {
   process.env.ESBUILD_BINARY_PATH = MAC_ESBUILD;
 }
-// Imported only after the variable is set: esbuild reads it when it loads.
-const esbuild = await import('esbuild');
-
 const { values } = parseArgs({ options: {
   watch: { type: 'boolean', default: false },
+  dev: { type: 'boolean', default: false },
+  reuse: { type: 'boolean', default: false },
   'editor-only': { type: 'boolean', default: false },
   'editor-outdir': { type: 'string' },
 } });
 const watch = values.watch;
+if (watch && values.reuse) throw new Error('--reuse cannot be combined with --watch');
+const development = watch || values.dev;
 const root = import.meta.dirname;
 const dist = path.join(root, '_dist');
 const editorDist = values['editor-outdir']
   ? path.resolve(root, values['editor-outdir']) : path.join(dist, 'editor');
 
-// Design §8: Set Monaco to only the core editor and the Monarch tokenizers. 
+// Set Monaco to only the core editor and the needed Monarch tokenizers.
 // Stub out the built-in TS/CSS/HTML/JSON language services and the
 // bundled LSP client that editor.main would otherwise pull in.
 const monacoCoreOnly = {
   name: 'monaco-core-only',
   setup(build) {
+    // editor.main registers every shipped language unless these imports are
+    // excluded. Keep the source languages supported by our workspace contracts.
+    build.onResolve({ filter: /languages\/definitions\/[^/]+\/register\.js$/ }, (args) => {
+      if (!args.importer.includes(`${path.sep}monaco-editor${path.sep}`)) return undefined;
+      const language = args.path.match(/definitions\/([^/]+)\/register\.js$/)?.[1];
+      return ['python', 'javascript'].includes(language)
+        ? undefined : { path: args.path, namespace: 'monaco-stub' };
+    });
     build.onResolve({ filter: /languages\/features\/|monaco-lsp-client/ }, (args) =>
       args.importer.includes(`${path.sep}monaco-editor${path.sep}`)
         ? { path: args.path, namespace: 'monaco-stub' }
@@ -98,15 +108,24 @@ const nodeFs = {
 // Copies the template index.html next to its bundle built in /dist, 
 // and prints the lines that VS Code task "Polyptych: frontend watch" waits for
 // to spawn debug browser
+const readyBuilds = new Set();
 const copyHtml = (from, to, outdir) => ({
   name: 'copy-html',
   setup(build) {
-    build.onStart(() => console.log(`[polyptych] build started: ${to}`));
+    let started;
+    build.onStart(() => {
+      readyBuilds.delete(to);
+      started = performance.now();
+      console.log(`[polyptych] build started: ${to}`);
+    });
     build.onEnd((result) => {
       if (result.errors.length) return;
       fs.mkdirSync(outdir, { recursive: true });
       fs.copyFileSync(path.join(root, from), path.join(outdir, 'index.html'));
       console.log(`[polyptych] build finished: ${to} (${result.errors.length} errors)`);
+      console.log(`[polyptych] ${to} build took ${((performance.now() - started) / 1000).toFixed(1)}s`);
+      readyBuilds.add(to);
+      if (watch && readyBuilds.size === builds.length) console.log('[polyptych] all builds ready');
     });
   },
 });
@@ -118,9 +137,9 @@ const common = {
   target: 'es2022',
   jsx: 'automatic',
   sourcemap: true,
-  minify: !watch,
+  minify: !development,
   loader: { '.ttf': 'file' },
-  define: { 'process.env.NODE_ENV': JSON.stringify(watch ? 'development' : 'production') },
+  define: { 'process.env.NODE_ENV': JSON.stringify(development ? 'development' : 'production') },
   logLevel: 'warning',
   write: false, // nodeFs writes the output files
 };
@@ -147,13 +166,26 @@ const builds = [
 
 
 // ----- build driver main ----- 
+const pending = builds.filter(({ outdir }) => {
+  const requiredFiles = ['index.html', 'main.js', ...(outdir === editorDist ? ['main.css', 'editor.worker.js'] : [])];
+  if (!values.reuse || !requiredFiles.every(file => fs.existsSync(path.join(outdir, file)))) return true;
+  console.log(`[polyptych] reusing build: ${outdir}`);
+  return false;
+});
+if (!pending.length) {
+  console.log('[polyptych] Source edits require an explicit frontend rebuild, then a browser refresh.');
+  process.exit(0);
+}
+
+// Import only when a build is needed. Reuse mode avoids loading the bundler.
+const esbuild = await import('esbuild');
 // Never clear a host's public directory; remove only each generated bundle folder.
-for (const { outdir } of builds) fs.rmSync(outdir, { recursive: true, force: true });
+for (const { outdir } of pending) fs.rmSync(outdir, { recursive: true, force: true });
 process.chdir(root);
 
 if (watch) {
-  for (const options of builds) await (await esbuild.context(options)).watch();
+  await Promise.all(pending.map(async options => (await esbuild.context(options)).watch()));
 } 
 else {
-  await Promise.all(builds.map((options) => esbuild.build(options)));
+  await Promise.all(pending.map((options) => esbuild.build(options)));
 }

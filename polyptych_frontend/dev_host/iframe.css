@@ -1,0 +1,7 @@
+.app-iframe {
+  border: 5px solid #8884;
+  /*width: 100%;*/
+  width: 960px;
+  height: 540px;
+  box-sizing: border-box;
+}

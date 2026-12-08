@@ -124,8 +124,9 @@ export function removeFile(fileId: string) {
   });
 }
 
-// Builds the DTO in one place. The fields are listed by name, so a new required
-// field in WorkspaceSnapshot is a type error here rather than a missing value.
+// currently gets snapshot of all files in one place regardless of which file is active.
+// gets file list from store and extracts text using the factored out callback, 
+// monaco's getModel().getValue() by default.
 export function toSnapshot(textOf: (fileId: string) => string): WorkspaceSnapshot {
   const { language, environmentId, entryFileId, templateId, files } = useWorkspace.getState();
   return {

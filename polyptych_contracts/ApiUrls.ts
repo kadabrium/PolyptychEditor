@@ -1,7 +1,9 @@
-// M1 endpoint paths (design §11), relative to the host's mount point.
+
 // Frontend: prefix the mount URL, e.g. `${base}${API_URLS.runEvents(runId)}`.
 // Express: pass ':id' to get the route pattern, e.g. router.get(API_URLS.runEvents(':id'), ...).
 // Run/session IDs are opaque UUIDs. Host page IDs are encoded as path segments.
+// userId getter is factored out into PolyptychOptions at router launch in the backend.
+
 export const API_URLS = {
   // GET: the editor iframe app and its workers, at versioned, immutable paths.
   assets: '/assets',
@@ -14,6 +16,8 @@ export const API_URLS = {
 
   // GET: the host session's identity and preset-publishing permission for a page.
   pageAccess: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/access`,
+
+
 
   // POST: authorize a workspace and start its analysis; returns a capability and a one-use WebSocket ticket.
   sessions: '/sessions',

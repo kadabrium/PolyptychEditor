@@ -1,5 +1,6 @@
 import axios from "axios";
-import { API_URLS, type PageAccessData, type PagePresetData, type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
+import { API_URLS, type PageAccessData, type PagePresetData, 
+  type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
 
 // The importing host supplies the API URL independently of the editor assets.
 // fallback keeps direct links to the standalone demo
@@ -50,11 +51,15 @@ export async function postRunCancel(runId: string) {
   return res.status;  
 }
 
-export async function getPageAccess(pageId: string, signal?: AbortSignal): Promise<PageAccessData> {
+export async function getPageAccessMode(pageId: string, signal?: AbortSignal): Promise<PageAccessData> {
   const res = await api.get<PageAccessData>(API_URLS.pageAccess(pageId), { signal });
   return res.data;
 }
 
+// ----- workspace files -----
+// get: these 2 combine to a full workspace for everyone.
+// preset files if present (immutable for end users, contents editable by publishers)
+// from preset db
 export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData | null> {
   try {
     const res = await api.get<PagePresetData>(API_URLS.pagePreset(pageId), { signal });
@@ -64,4 +69,9 @@ export async function getPagePreset(pageId: string, signal?: AbortSignal): Promi
       && error.response.data?.error === 'PRESET_NOT_FOUND') return null;
     throw error;
   }
+}
+
+// mutable files saved under userfiles db 
+export async function getUserWsFiles(user: string) {
+
 }
