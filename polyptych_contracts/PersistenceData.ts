@@ -15,7 +15,7 @@ export type UserFileData = FileContent;
 export interface UserFilesData {
   pageId: string;
   userId: string;
-  files: UserFileData[];
+  files: FileContent[];
   saveVersion: number;
 }
 
@@ -33,6 +33,6 @@ export interface SavePagePresetRequest {
 }
 
 export interface SaveUserFilesRequest {
-  files: UserFileData[]; // complete editable set; omitted files stay deleted
-  expectedSaveVersion: number | null; // null creates the caller's first save
+  files: FileContent[]; // complete editable set; omitted files stay deleted
+  expectedSaveVersion: number|null; // null creates the caller's first save
 }

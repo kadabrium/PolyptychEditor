@@ -35,10 +35,45 @@ function App() {
   const readOnly = useEditorSettings(s => s.readOnly);
   
 
+  const params = new URLSearchParams(location.search);
+  const pageId = params.get('pageId') as string;
+  if (!pageId) {
+    setLoadError('No page ID was supplied to the editor.');
+    setLoading(false);
+    return;
+  }
+
+  function newWorkspaceFile(name: string) {
+    const previousFileId = useWorkspace.getState().activeFileId;
+    const file = addFile(name);
+    try {
+      const model = createFileModel(file.id, '', fileLanguage(file.name, useWorkspace.getState().language));
+      workspaceModels.current.add(model);
+    } catch (error) {
+      removeFile(file.id);
+      selectFile(previousFileId);
+      throw error;
+    }
+  }
+
+  function renameWorkspaceFile(fileId: string, name: string) {
+    const renamed = renameFile(fileId, name);
+    const model = fileModel(fileId);
+    if (model) monaco.editor.setModelLanguage(model, fileLanguage(renamed.name, useWorkspace.getState().language));
+  }
+
+  function deleteWorkspaceFile(fileId: string) {
+    const model = fileModel(fileId);
+    removeFile(fileId);
+    if (model) {
+      if (editor?.getModel() === model) editor.setModel(null);
+      model.dispose();
+      workspaceModels.current.delete(model);
+    }
+  }
+
   // ----- init -----
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const pageId = params.get('pageId');
     if (!pageId) {
       setLoadError('No page ID was supplied to the editor.');
       setLoading(false);
@@ -127,6 +162,10 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    editor?.updateOptions({ readOnly: readOnly || fileReadOnly });
+  }, [editor, readOnly, fileReadOnly]);
+
   // settings -> editor: setTheme is global to Monaco. 'auto' reads the OS 
   // preference once per change of the setting; it doesn't follow later OS switches yet.
   useEffect(() => {
@@ -135,46 +174,14 @@ function App() {
     monaco.editor.setTheme(dark ? 'vs-dark' : 'vs');
   }, [theme]);
 
-  useEffect(() => {
-    editor?.updateOptions({ readOnly: readOnly || fileReadOnly });
-  }, [editor, readOnly, fileReadOnly]);
 
-  function newWorkspaceFile(name: string) {
-    const previousFileId = useWorkspace.getState().activeFileId;
-    const file = addFile(name);
-    try {
-      const model = createFileModel(file.id, '', fileLanguage(file.name, useWorkspace.getState().language));
-      workspaceModels.current.add(model);
-    } catch (error) {
-      removeFile(file.id);
-      selectFile(previousFileId);
-      throw error;
-    }
-  }
-
-  function renameWorkspaceFile(fileId: string, name: string) {
-    const renamed = renameFile(fileId, name);
-    const model = fileModel(fileId);
-    if (model) monaco.editor.setModelLanguage(model, fileLanguage(renamed.name, useWorkspace.getState().language));
-  }
-
-  function deleteWorkspaceFile(fileId: string) {
-    const model = fileModel(fileId);
-    removeFile(fileId);
-    if (model) {
-      if (editor?.getModel() === model) editor.setModel(null);
-      model.dispose();
-      workspaceModels.current.delete(model);
-    }
-  }
-
-  if (loadError) return <div className="app" role="alert">Could not load preset: {loadError}</div>;
-  if (loading) return <div className="app" role="status">Loading preset…</div>;
+  if (loadError) return <div className="app" role="alert">Error loading workspace: {loadError}</div>;
+  if (loading) return <div className="app" role="status">Loading workspace files…</div>;
 
   return (<div className="app">
     <FileList onRename={renameWorkspaceFile} onDelete={deleteWorkspaceFile}/>
     <div className="main-column">
-      <MenuBar onNewFile={newWorkspaceFile}/>
+      <MenuBar page={pageId} onNewFile={newWorkspaceFile}/>
       <EditorPane model={fileModel(activeFileId)!} onReady={setEditor} />
       <OutputPane/>
     </div>

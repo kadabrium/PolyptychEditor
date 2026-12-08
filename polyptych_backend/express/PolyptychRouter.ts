@@ -1,6 +1,6 @@
 import express, {type Router, type Request, type Response} from "express";
-import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted, UserFilesData, PageWorkspaceData} from "polyptych_contracts";
-import type { PolyptychDatabase, UserFilesRecord } from '../database';
+import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted, UserFilesData, PageWorkspaceData, SaveUserFilesRequest} from "polyptych_contracts";
+import { UserFilesDao, type PolyptychDatabase, type UserFilesRecord } from '../database';
 import { acceptRun, deleteJob, type RunnerConfig } from "./BackendToRunnerClient";
 import { hasRun, openRun, publish, subscribe } from "./RunHub";
 
@@ -95,6 +95,7 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
     const userId = auth ? await auth.getUserId(req) : null;
     const canPublishPreset = userId !== null && !!auth
       && await auth.canPublishPreset(req, String(req.params.pageId));
+
     const data: PageAccessData = { userId, canPublishPreset };
     res.set('Cache-Control', 'no-store').json(data);
   }
@@ -118,6 +119,7 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
   router.get(API_URLS.pagePreset(':pageId'), routeGetPagePreset);
 
   function routePostNewPreset(req: Request, res: Response) {
+    const preset = req.body as PagePresetData;
   
   } 
   router.post(API_URLS.pagePreset(':pageId'), routePostNewPreset);
@@ -139,18 +141,28 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
   router.get(API_URLS.pageUserFiles(':pageId'), routeGetUserWsFiles);
 
 
-  function routePutUserWsFiles(req: Request, res: Response) {
-  
+  async function routePutUserWsFiles(req: Request, res: Response) {
+    const page = String(req.params.pageId);
+    const files = req.body as SaveUserFilesRequest;
+    const user = auth ? await auth.getUserId(req) : null;
+    if (!user) { res.status(404).json({ error: 'USER_NOT_FOUND' }); return; }
+    try {
+      await database.userFiles.save(page, user, files);
+      res.sendStatus(200);
+    }
+    catch (e) {
+      res.status(500).json({ error: 'SAVE_ERROR' });
+    }
+
   } 
-  router.put("/projects/:pageId", routePutUserWsFiles);
+  router.put(API_URLS.pageUserFiles(':pageId'), routePutUserWsFiles);
 
   
   
   // ----- environment, lang and libs -----
   
-  // ----- runner -----
   
-  // ----- user session -----
+
   
 
   return router;

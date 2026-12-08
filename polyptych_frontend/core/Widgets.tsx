@@ -5,7 +5,7 @@ import { fileText } from './monaco/EditorModels';
 import { LANGUAGES, type RunRequest } from 'polyptych_contracts';
 import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, 
   applyRunEvent, appendStatus, selectFile } from './Store';
-import { postRunRequest, getRunOutputSSE, postRunCancel } from './ApiClient';
+import { postRunRequest, getRunOutputSSE, postRunCancel, putUserWsFiles } from './ApiClient';
 export type Editor = monaco.editor.IStandaloneCodeEditor;
 
 // All UI widgets to be assembled in main
@@ -51,9 +51,9 @@ export function EditorPane({ model, onReady }: { model: monaco.editor.ITextModel
 }
 
 
-// Common: New file // Save remote, Save local(download) //
+// Common: New file // Save remote, Save local(download) 
 // Conditional: Publish preset, update preset
-export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => void }) {
+export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (name: string) => void }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const readOnly = useEditorSettings(s => s.readOnly);
   const pageId = usePageContext(s => s.pageId);
@@ -94,7 +94,8 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
       setError(e instanceof Error? e.message : String(e));
     }
   }
-
+  // ----- file persistence -----
+  // guest can run and download, but not upload.
   // download to local user machine
   function downloadWorkspace() {
     try {
@@ -104,9 +105,11 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
       link.href = url;
       link.download = `${(pageId || 'workspace').replace(/[^A-Za-z0-9_.-]/g, '_')}.polyptych.json`;
       document.body.append(link);
+
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
       setError(null);
       closeMenu();
     } catch (error) {
@@ -114,8 +117,17 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
     }
   }
   // upload to server and db
-  function uploadWorkspace() {
-
+  async function uploadWorkspace() {
+    try {
+      const snapshot = toSnapshot(fileText);
+      await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: 1});
+  
+      setError(null);
+      closeMenu();
+    } 
+    catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
   }
 
   return <details ref={menu} className="file-menu" onKeyDown={event => {
@@ -141,7 +153,7 @@ export function MenuFileDropdown({ onNewFile }: { onNewFile: (name: string) => v
 </details>;}
 
 
-export function MenuBar({ onNewFile }: { onNewFile: (name: string) => void }) {
+export function MenuBar({page, onNewFile }: { page: string, onNewFile: (name: string) => void }) {
   // for disabling run button from 202 id received to 'finished' event
   const running = useRun(s => s.runId !== null && s.result === null);
 
@@ -192,7 +204,7 @@ export function MenuBar({ onNewFile }: { onNewFile: (name: string) => void }) {
 
 return (<div className="menu-bar">
 
-  <MenuFileDropdown onNewFile={onNewFile} />
+  <MenuFileDropdown page={page} onNewFile={onNewFile} />
   <button onClick={run} disabled={running}>Run</button>
   <button onClick={stop}>Stop</button>
   <button onClick={editStdin}>Input (stdin)...</button>

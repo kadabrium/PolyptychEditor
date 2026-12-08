@@ -2,7 +2,9 @@ import axios from "axios";
 import { API_URLS, type PageAccessData, type PagePresetData, 
   type UserFilesData,
   type RunAccepted, type RunEvent, type RunRequest, 
-  PageWorkspaceData} from "polyptych_contracts";
+  PageWorkspaceData,
+  WorkspaceSnapshot,
+  SaveUserFilesRequest} from "polyptych_contracts";
 
 // The importing host supplies the API URL independently of the editor assets.
 // fallback keeps direct links to the standalone demo
@@ -80,7 +82,7 @@ export async function getPagePreset(pageId: string, signal?: AbortSignal): Promi
 // are combined in the backend)
 export async function getUserWsFiles(pageId: string, signal?: AbortSignal) {
   try {
-    const res = await api.get<PageWorkspaceData>(API_URLS.pageUserFiles(pageId));
+    const res = await api.get<PageWorkspaceData>(API_URLS.pageUserFiles(pageId), { signal });
     return res.data;
   }
   catch (error) {
@@ -89,3 +91,15 @@ export async function getUserWsFiles(pageId: string, signal?: AbortSignal) {
   }
 
 }
+
+export async function putUserWsFiles(pageId: string, files: SaveUserFilesRequest, signal?: AbortSignal) {
+  try {
+    const res = await api.put<SaveUserFilesRequest>(API_URLS.pageUserFiles(pageId), files, { signal });
+    return res.data;
+  }
+  catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status != 200) return null;
+    throw error;
+  }
+}
+

@@ -47,6 +47,7 @@ export class UserFilesDao {
         throw error;
       }
     }
+    
     return this.model.findOneAndUpdate({ pageId, userId, saveVersion: expectedSaveVersion }, 
       {
         $set: { files: editableFiles },
