@@ -1,6 +1,8 @@
 import axios from "axios";
 import { API_URLS, type PageAccessData, type PagePresetData, 
-  type RunAccepted, type RunEvent, type RunRequest } from "polyptych_contracts";
+  type UserFilesData,
+  type RunAccepted, type RunEvent, type RunRequest, 
+  PageWorkspaceData} from "polyptych_contracts";
 
 // The importing host supplies the API URL independently of the editor assets.
 // fallback keeps direct links to the standalone demo
@@ -15,20 +17,20 @@ export async function postRunRequest(req: RunRequest): Promise<RunAccepted> {
   return res.data; 
 }
 
-// Reads the run's SSE stream and calls onEvent for each RunEvent; resolves when
-// the server closes the stream (after 'finished'). Raw fetch, because axios in
+// Reads the run's SSE stream for each RunEvent. resolves when
+// the server closes the stream with 'finished'. Raw fetch, because axios in
 // the browser can't read a response while it is still arriving.
-// No automatic reconnect yet: a retry would resend Last-Event-ID = last seq.
-export async function getRunOutputSSE(runId: string, onEvent: (e: RunEvent) => void, signal?: AbortSignal) {
+export async function getRunOutputSSE(runId: string, onNewOutput: (e: RunEvent) => void, signal?: AbortSignal) {
   const res = await fetch(API_BASE + API_URLS.runEvents(runId), 
     { headers: { Accept: "text/event-stream" }, credentials: 'include', signal}
   );
   if (!res.ok || !res.body) throw new Error(`run events streaming error: HTTP ${res.status}`);
 
-  // TextDecoderStream keeps multi-byte characters intact across chunk boundaries.
+  // TextDecoderStream keeps multi-byte characters intact across chunk boundaries
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+
   let buffer = "";
-  for (;;) {
+  while (true) {
     const { value, done } = await reader.read();
     if (done) return;
     buffer += value;
@@ -41,7 +43,7 @@ export async function getRunOutputSSE(runId: string, onEvent: (e: RunEvent) => v
         .filter(line => line.startsWith("data:"))
         .map(line => line.slice(5).trimStart())
         .join("\n");
-      if (data) onEvent(JSON.parse(data) as RunEvent);
+      if (data) onNewOutput(JSON.parse(data) as RunEvent);
     }
   }
 }
@@ -51,27 +53,39 @@ export async function postRunCancel(runId: string) {
   return res.status;  
 }
 
+
+// ----- workspace files -----
+
 export async function getPageAccessMode(pageId: string, signal?: AbortSignal): Promise<PageAccessData> {
   const res = await api.get<PageAccessData>(API_URLS.pageAccess(pageId), { signal });
   return res.data;
 }
 
-// ----- workspace files -----
-// get: these 2 combine to a full workspace for everyone.
 // preset files if present (immutable for end users, contents editable by publishers)
 // from preset db
-export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData | null> {
+export async function getPagePreset(pageId: string, signal?: AbortSignal): Promise<PagePresetData|null> {
   try {
     const res = await api.get<PagePresetData>(API_URLS.pagePreset(pageId), { signal });
     return res.data;
-  } catch (error) {
+  } 
+  catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404
       && error.response.data?.error === 'PRESET_NOT_FOUND') return null;
     throw error;
   }
 }
 
-// mutable files saved under userfiles db 
-export async function getUserWsFiles(user: string) {
+// get full workspace 
+// (mutable files saved under userfiles db and preset files
+// are combined in the backend)
+export async function getUserWsFiles(pageId: string, signal?: AbortSignal) {
+  try {
+    const res = await api.get<PageWorkspaceData>(API_URLS.pageUserFiles(pageId));
+    return res.data;
+  }
+  catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status != 200) return null;
+    throw error;
+  }
 
 }

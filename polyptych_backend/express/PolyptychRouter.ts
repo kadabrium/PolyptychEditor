@@ -1,6 +1,6 @@
 import express, {type Router, type Request, type Response} from "express";
-import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted} from "polyptych_contracts";
-import type { PolyptychDatabase } from '../database';
+import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted, UserFilesData, PageWorkspaceData} from "polyptych_contracts";
+import type { PolyptychDatabase, UserFilesRecord } from '../database';
 import { acceptRun, deleteJob, type RunnerConfig } from "./BackendToRunnerClient";
 import { hasRun, openRun, publish, subscribe } from "./RunHub";
 
@@ -120,18 +120,23 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
   function routePostNewPreset(req: Request, res: Response) {
   
   } 
-  router.post("/projects/", routePostNewPreset);
+  router.post(API_URLS.pagePreset(':pageId'), routePostNewPreset);
 
   function routePatchPreset(req: Request, res: Response) {
   
   } 
-  router.patch("/projects/:pageId", routePatchPreset);
+  router.patch(API_URLS.pagePreset(':pageId'), routePatchPreset);
 
   // user ws file
-  function routeGetUserWsFiles(req: Request, res: Response) {
-  
+  async function routeGetUserWsFiles(req: Request, res: Response) {
+    const page = String(req.params.pageId);
+    const user = auth ? await auth.getUserId(req) : null;
+    if (!user) { res.status(404).json({ error: 'USER_NOT_FOUND' }); return; }
+    const userFiles: PageWorkspaceData|null = await database.userFiles.getWorkspace(page, user);
+    if (!userFiles) { res.status(404).json({ error: 'FILES_NOT_FOUND' }); return; }
+    res.json(userFiles);
   } 
-  router.get("/projects/:pageId", routeGetUserWsFiles);
+  router.get(API_URLS.pageUserFiles(':pageId'), routeGetUserWsFiles);
 
 
   function routePutUserWsFiles(req: Request, res: Response) {

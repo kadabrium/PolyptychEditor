@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorPane, MenuBar, OutputPane, FileList, type Editor } from './Widgets';
 import { createFileModel, fileModel, fileLanguage } from './monaco/EditorModels';
-import { useWorkspace, useEditorSettings, usePageContext, loadWorkspace, addFile, renameFile, removeFile, selectFile } from './Store';
-import { getPageAccessMode, getPagePreset } from './ApiClient';
-import type { WorkspaceSnapshot } from 'polyptych_contracts';
+import { useWorkspace, useEditorSettings, usePageContext, 
+  loadWorkspace, addFile, renameFile, removeFile, selectFile } from './Store';
+import { getPageAccessMode, getPagePreset, getUserWsFiles } from './ApiClient';
+import type { Language, PagePresetData, PageWorkspaceData, WorkspaceSnapshot } from 'polyptych_contracts';
 
 // Entry point of the editor UI inside the iframe. Contains both imported Monaco
 // and all support functionality / surrounding widgets eg. output and file tabs.
@@ -43,23 +44,41 @@ function App() {
       setLoading(false);
       return;
     }
+    // user id is factored out to be implicitly get from getPageAccessMode & co
+    // which reads session info from axiosWithCreds reqs.
 
     const controller = new AbortController();
     const models = workspaceModels.current;
-    async function loadPreset() {
+
+    /* 
+    if (user) {
+      if (userfile) userfile 
+      else { 
+        if (preset) preset
+        else emptyfile
+      }
+    } 
+    else {
+      if (preset) preset
+      else emptyfile
+    }*/
+    async function loadAvailableFiles() {
       try {
-        const loadPresetContents = params.get('loadPreset') !== 'false';
-        const [presetResult, accessResult] = await Promise.allSettled([
+        const [presetResult, accessResult, userSetResult] = await Promise.allSettled([
           getPagePreset(pageId!, controller.signal),
           getPageAccessMode(pageId!, controller.signal),
+          getUserWsFiles(pageId!, controller.signal)
         ]);
         if (controller.signal.aborted) return;
-        const preset = presetResult.status === 'fulfilled' ? presetResult.value : undefined;
         const access = accessResult.status === 'fulfilled' ? accessResult.value : null;
+        const preset = presetResult.status === 'fulfilled' ? presetResult.value : undefined;
+        const userSet = userSetResult.status === 'fulfilled' ? userSetResult.value : undefined;
+    
         const metadataErrors = [
           ...(presetResult.status === 'rejected' ? ['Preset status could not be loaded.'] : []),
           ...(accessResult.status === 'rejected' ? ['Publishing permissions could not be loaded.'] : []),
         ];
+
         usePageContext.setState({
           pageId,
           userId: access?.userId ?? null,
@@ -68,28 +87,38 @@ function App() {
           manifestFrozen: preset === undefined ? null : preset?.manifestFrozen ?? false,
           metadataError: metadataErrors.length ? metadataErrors.join(' ') : null,
         });
-        if (loadPresetContents && presetResult.status === 'rejected') throw presetResult.reason;
-        const snapshot: WorkspaceSnapshot = loadPresetContents && preset
-          ? preset.snapshot
-          : {
-            schemaVersion: 1, language: 'python', environmentId: 'python-basic-v1',
+        
+        let availableFiles: WorkspaceSnapshot;
+        let emptyFile = {
+            schemaVersion: 1 as 1, language: 'python' as Language, environmentId: 'python-basic-v1',
             entryFileId: 'main', files: [{ id: 'main', name: 'main.py', text: '' }],
           };
-        if (!snapshot.files.some(file => file.id === snapshot.entryFileId)) {
-          throw new Error('The preset entry file is missing.');
+        if (access?.userId) {
+          if (userSet?.snapshot) availableFiles = userSet.snapshot;
+          else {
+            if (preset?.snapshot) availableFiles = preset.snapshot;
+            else availableFiles = emptyFile;
+          }
         }
-        for (const file of snapshot.files) {
-          models.add(createFileModel(file.id, file.text, fileLanguage(file.name, snapshot.language)));
+        else {
+          if (preset?.snapshot) availableFiles = preset.snapshot;
+          else availableFiles = emptyFile;
         }
-        loadWorkspace(snapshot);
+          
+        for (const file of availableFiles.files) {
+          models.add(createFileModel(file.id, file.text, fileLanguage(file.name, availableFiles.language)));
+        }
+        loadWorkspace(availableFiles);
         setLoading(false);
-      } catch (error) {
+
+      } 
+      catch (error) {
         if (controller.signal.aborted) return;
         setLoadError(error instanceof Error ? error.message : String(error));
         setLoading(false);
       }
     }
-    void loadPreset();
+    loadAvailableFiles();
 
     return () => {
       controller.abort();

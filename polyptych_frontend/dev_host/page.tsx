@@ -8,6 +8,6 @@ export default function LandingPage() {
   return (<div id="polyptych-landing">
     
     <h2>Hello Polyptych!</h2>
-    <Polyptych pageId="demo-greeting" className="app-iframe"/>
+    <Polyptych pageId="demo-empty" className="app-iframe"/>
 
 </div>);}

@@ -1,30 +1,22 @@
 
 // Frontend: prefix the mount URL, e.g. `${base}${API_URLS.runEvents(runId)}`.
 // Express: pass ':id' to get the route pattern, e.g. router.get(API_URLS.runEvents(':id'), ...).
-// Run/session IDs are opaque UUIDs. Host page IDs are encoded as path segments.
-// userId getter is factored out into PolyptychOptions at router launch in the backend.
+// user Id will be from session ctx, not url params
 
 export const API_URLS = {
   // GET: the editor iframe app and its workers, at versioned, immutable paths.
   assets: '/assets',
 
-  // GET: a template's files, to start an unsaved single-file session from.
-  template: (templateId: string) => `/templates/${templateId}`,
-
-  // page/ replaces old /project
-  // GET: the current preset for a host page. ':pageId' supplies the Express pattern.
+  // page/ denotes a single ws, replaces old /project, and /template before lib support?
+  // GET: current preset for a host page ws. :pageId supplies the Express pattern.
+  // PUT: publish initial preset
   pagePreset: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/preset`,
 
-  // GET: the host session's identity and preset-publishing permission for a page.
+  // GET preset-publishing permission for {page, user in curr session}
   pageAccess: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/access`,
-
-
-
-  // POST: authorize a workspace and start its analysis; returns a capability and a one-use WebSocket ticket.
-  sessions: '/sessions',
-
-  // WS: LSP traffic, workspace edits and analysis status for one session.
-  sessionWs: (sessionId: string) => `/sessions/${sessionId}/ws`,
+  
+  // GET and POST: mutable nonpreset files for a {page, user}
+  pageUserFiles: (page: string) =>  `/pages/${page === ':pageId' ? page : encodeURIComponent(page)}/userfile`,
 
   // POST: submit a RunRequest (snapshot + stdin); replies 202 with RunAccepted.
   runs: '/runs',
@@ -34,13 +26,20 @@ export const API_URLS = {
 
   // POST: cancel a queued or running run.
   runCancel: (runId: string) => `/runs/${runId}/cancel`,
+
+
+ //---deferred lsp and lib--
+  //template: (templateId: string) => `/templates/${templateId}`,
+  // POST: authorize a workspace and start its analysis; returns a capability and a one-use WebSocket ticket.
+  // WS: LSP traffic, workspace edits and analysis status for one session.
 } as const;
 
-// Private runner API (design §5), relative to the runner's base URL. Called only by
+// Backend to runner routes, relative to the runner's base URL. Called only by
 // the host's Express with the shared runner secret; never reachable from the browser.
 export const RUNNER_URLS = {
-  // POST: run a RunnerJob; replies with its RunEvents as NDJSON (one JSON per line),
-  // ending with 'finished'. Closing the request early cancels the run.
+  // POST run a RunnerJob; replies with its RunEvents as per line NDJSON 
+  // ending with 'finished'
   jobs: '/jobs',
+  // DELETE cancel running or queued run (closing the run request early also cancels)
   jobCancel: (runId: string) => `/jobs/${runId}/cancel`,
 } as const;

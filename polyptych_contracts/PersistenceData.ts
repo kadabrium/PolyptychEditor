@@ -24,7 +24,7 @@ export interface PageWorkspaceData {
   pageId: string;
   snapshot: WorkspaceSnapshot;
   presetVersion: number;
-  saveVersion: number | null;
+  saveVersion: number|null;
 }
 
 export interface SavePagePresetRequest {

@@ -15,7 +15,7 @@ export class UserFilesDao {
   
   // Contents of full workspace
   // Resolve current locked contents without restoring files the user deleted.
-  async getWorkspace(pageId: string, userId: string | null): Promise<PageWorkspaceData | null> {
+  async getWorkspace(pageId: string, userId: string|null): Promise<PageWorkspaceData|null> {
     const preset = await this.presets.get(pageId);
     if (!preset) return null;
     if (!preset.manifestFrozen) throw new Error('PRESET_NOT_PUBLISHED');
