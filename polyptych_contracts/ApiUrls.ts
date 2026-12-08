@@ -11,6 +11,7 @@ export const API_URLS = {
   // GET: a template's files, to start an unsaved single-file session from.
   template: (templateId: string) => `/templates/${templateId}`,
 
+  // page/ replaces old /project
   // GET: the current preset for a host page. ':pageId' supplies the Express pattern.
   pagePreset: (pageId: string) => `/pages/${pageId === ':pageId' ? pageId : encodeURIComponent(pageId)}/preset`,
 
