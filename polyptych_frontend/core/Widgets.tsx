@@ -137,8 +137,8 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
     <div className="file-menu-popup" role="group" aria-label="File actions">
       <button type="button" onClick={newFile} disabled={readOnly}>New file…</button>
       <hr />
-      <button type="button" disabled title="Remote saving is not connected yet.">Save remote</button>
-      <button type="button" onClick={downloadWorkspace} title="Download the complete workspace as JSON.">
+      <button type="button" onClick={uploadWorkspace} title="Save workspace files to server...">Save remote</button>
+      <button type="button" onClick={downloadWorkspace} title="Download workspace files as JSON...">
         Save local (download)
       </button>
       {canPublishPreset && manifestFrozen !== null && <>
