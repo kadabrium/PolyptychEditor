@@ -120,7 +120,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
   async function uploadWorkspace() {
     try {
       const snapshot = toSnapshot(fileText);
-      await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: 1});
+      await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: null});
   
       setError(null);
       closeMenu();

@@ -31,9 +31,10 @@ export class UserFilesDao {
   async save(pageId: string, userId: string, request: SaveUserFilesRequest) {
     const { files, expectedSaveVersion } = request;
     const preset = await this.presets.get(pageId);
-    if (!preset?.manifestFrozen) throw new Error('PRESET_NOT_PUBLISHED');
 
-    validateUserFiles(preset, files);
+    // disabled until preset publishing routes arrive
+    //if (!preset?.manifestFrozen) throw new Error('PRESET_NOT_PUBLISHED');
+    //validateUserFiles(preset, files);
     // Persist only shared content fields; callers cannot supply lock flags.
     const editableFiles = files.map(({ id, name, text }) => ({ id, name, text }));
 
@@ -47,15 +48,25 @@ export class UserFilesDao {
         throw error;
       }
     }
+
+    const saved = this.model.findOneAndUpdate({ pageId, userId, saveVersion: expectedSaveVersion }, 
+      {
+        $set: { files: editableFiles },
+        $inc: { saveVersion: 1 },
+      }, 
+      { returnDocument: "after", runValidators: true, upsert: true }
+    );
     
-    return this.model.findOneAndUpdate({ pageId, userId, saveVersion: expectedSaveVersion }, 
+    return saved.lean<UserFilesRecord>().exec();
+    
+    /*return this.model.findOneAndUpdate({ pageId, userId, saveVersion: expectedSaveVersion }, 
       {
         $set: { files: editableFiles },
         $inc: { saveVersion: 1 },
       }, 
       { new: true, runValidators: true }
     )
-    .lean<UserFilesRecord>().exec();
+    .lean<UserFilesRecord>().exec();*/
 
   }
 
