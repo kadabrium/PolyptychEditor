@@ -5,7 +5,7 @@ import { fileText } from './monaco/EditorModels';
 import { LANGUAGES, type RunRequest } from 'polyptych_contracts';
 import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, 
   applyRunEvent, appendStatus, selectFile } from './Store';
-import { postRunRequest, getRunOutputSSE, postRunCancel, putUserWsFiles } from './ApiClient';
+import { postRunRequest, getRunOutputSSE, postRunCancel, putUserWsFiles, postNewPreset } from './ApiClient';
 export type Editor = monaco.editor.IStandaloneCodeEditor;
 
 // All UI widgets to be assembled in main
@@ -59,6 +59,9 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
   const pageId = usePageContext(s => s.pageId);
   const canPublishPreset = usePageContext(s => s.canPublishPreset);
   const manifestFrozen = usePageContext(s => s.manifestFrozen);
+  const presetVersion = usePageContext(s => s.presetVersion);
+  const userFilesVersion = usePageContext(s => s.userFilesVersion);
+
   const metadataError = usePageContext(s => s.metadataError);
   const [error, setError] = useState<string|null>(null);
   
@@ -95,8 +98,8 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
     }
   }
   // ----- file persistence -----
-  // guest can run and download, but not upload.
-  // download to local user machine
+
+  // guest can run and download to local, but not upload.
   function downloadWorkspace() {
     try {
       const snapshot = toSnapshot(fileText);
@@ -120,8 +123,22 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
   async function uploadWorkspace() {
     try {
       const snapshot = toSnapshot(fileText);
-      await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: null});
-  
+      const res = await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: userFilesVersion});
+      if (Number(res!.status) !== 200) setError(`HTTP Error saving files: ${Number(res!.status)}`);
+      usePageContext.setState({userFilesVersion: res?.data.currentVersion});
+      setError(null);
+      closeMenu();
+    } 
+    catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  }
+  async function uploadPreset() {
+    try {
+      const snapshot = toSnapshot(fileText);
+      const res = await postNewPreset(page, {snapshot, expectedPresetVersion: presetVersion});
+      if (Number(res!.status) !== 200) setError(`HTTP Error saving preset: ${Number(res!.status)}`);
+      usePageContext.setState({presetVersion: res?.data.currentVersion});
       setError(null);
       closeMenu();
     } 
@@ -143,7 +160,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       </button>
       {canPublishPreset && manifestFrozen !== null && <>
         <hr />
-        <button type="button" disabled title="Preset publishing is not connected yet.">
+        <button type="button" onClick={uploadPreset} title="Preset publishing is not connected yet.">
           {manifestFrozen ? 'Update preset' : 'Publish preset'}
         </button>
       </>}

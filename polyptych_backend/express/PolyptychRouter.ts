@@ -126,8 +126,8 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
       res.status(401).json({ error: 'USER_NOT_FOUND' }); return; 
     }
     try {
-      await database.presets.save(page, user, preset);
-      res.sendStatus(200);
+      const saved = await database.presets.save(page, user, preset);
+      res.status(200).json({currentVersion: saved?.presetVersion});
     }
     catch (e) {
       res.status(500).json({ error: 'SAVE_ERROR' });
@@ -161,8 +161,8 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
     const user = auth ? await auth.getUserId(req) : null;
     if (!user) { res.status(401).json({ error: 'USER_NOT_FOUND' }); return; }
     try {
-      await database.userFiles.save(page, user, files);
-      res.sendStatus(200);
+      const saved = await database.userFiles.save(page, user, files);
+      res.status(200).json({currentVersion: saved?.saveVersion});
     }
     catch (e) {
       res.status(500).json({ error: 'SAVE_ERROR' });

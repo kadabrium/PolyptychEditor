@@ -105,9 +105,9 @@ function App() {
           getUserWsFiles(pageId!, controller.signal)
         ]);
         if (controller.signal.aborted) return;
-        const access = accessResult.status === 'fulfilled' ? accessResult.value : null;
-        const preset = presetResult.status === 'fulfilled' ? presetResult.value : undefined;
-        const userSet = userSetResult.status === 'fulfilled' ? userSetResult.value : undefined;
+        const access = accessResult.status === 'fulfilled'? accessResult.value : undefined;
+        const preset = presetResult.status === 'fulfilled'? presetResult.value : undefined;
+        const userSet = userSetResult.status === 'fulfilled'? userSetResult.value : undefined;
     
         const metadataErrors = [
           ...(presetResult.status === 'rejected' ? ['Preset status could not be loaded.'] : []),

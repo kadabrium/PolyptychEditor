@@ -82,8 +82,8 @@ export async function getPagePreset(pageId: string, signal?: AbortSignal): Promi
 // SavePagePresetRequest.expectedPresetVersion
 export async function postNewPreset(pageId: string, preset: SavePagePresetRequest, signal?: AbortSignal) {
   try {
-    const res = await api.post<SavePagePresetRequest>(API_URLS.pageUserFiles(pageId), preset, { signal });
-    return res.data;
+    const res = await api.post<{currentVersion: number}>(API_URLS.pageUserFiles(pageId), preset, { signal });
+    return res;
   }
   catch (error) {
     if (axios.isAxiosError(error) && error.response?.status != 200) return null;
@@ -108,8 +108,8 @@ export async function getUserWsFiles(pageId: string, signal?: AbortSignal) {
 
 export async function putUserWsFiles(pageId: string, files: SaveUserFilesRequest, signal?: AbortSignal) {
   try {
-    const res = await api.put<SaveUserFilesRequest>(API_URLS.pageUserFiles(pageId), files, { signal });
-    return res.data;
+    const res = await api.put<{currentVersion: number}>(API_URLS.pageUserFiles(pageId), files, { signal });
+    return res;
   }
   catch (error) {
     if (axios.isAxiosError(error) && error.response?.status != 200) return null;

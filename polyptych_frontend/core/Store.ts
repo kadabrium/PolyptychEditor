@@ -16,6 +16,7 @@ export interface PageContextState extends PageAccessData {
   presetVersion: number | null;
   manifestFrozen: boolean | null; // null: unknown; false: missing or draft preset
   metadataError: string | null;
+  userFilesVersion: number|null;
 }
 
 export const usePageContext = create<PageContextState>()(() => ({
@@ -24,6 +25,7 @@ export const usePageContext = create<PageContextState>()(() => ({
   canPublishPreset: false,
   presetVersion: null,
   manifestFrozen: null,
+  userFilesVersion: null,
   metadataError: null,
 }));
 
