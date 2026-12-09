@@ -87,10 +87,10 @@ function App() {
 
     /* 
     if (user) {
-      if (userfile) userfile 
+      if (userfile) userfile (implies preset)
       else { 
         if (preset) preset
-        else emptyfile
+        else emptyfile (saving disabled)
       }
     } 
     else {
@@ -113,6 +113,8 @@ function App() {
           ...(presetResult.status === 'rejected' ? ['Preset status could not be loaded.'] : []),
           ...(accessResult.status === 'rejected' ? ['Publishing permissions could not be loaded.'] : []),
         ];
+        if (!preset?.presetVersion && !access?.canPublishPreset) window.alert("No preset published for this workspace. "
+          + "You may still edit and run code, but saving will be disabled. Contact site admin if needed.");
 
         usePageContext.setState({
           pageId,

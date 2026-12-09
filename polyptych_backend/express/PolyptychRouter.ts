@@ -1,5 +1,5 @@
 import express, {type Router, type Request, type Response} from "express";
-import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted, UserFilesData, PageWorkspaceData, SaveUserFilesRequest} from "polyptych_contracts";
+import {API_URLS, type PageAccessData, type PagePresetData, type RunRequest, type RunEvent, type RunAccepted, UserFilesData, PageWorkspaceData, SaveUserFilesRequest, SavePagePresetRequest} from "polyptych_contracts";
 import { UserFilesDao, type PolyptychDatabase, type UserFilesRecord } from '../database';
 import { acceptRun, deleteJob, type RunnerConfig } from "./BackendToRunnerClient";
 import { hasRun, openRun, publish, subscribe } from "./RunHub";
@@ -118,22 +118,36 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
   }
   router.get(API_URLS.pagePreset(':pageId'), routeGetPagePreset);
 
-  function routePostNewPreset(req: Request, res: Response) {
-    const preset = req.body as PagePresetData;
+  async function routePostNewPreset(req: Request, res: Response) {
+    const page = String(req.params.pageId);
+    const preset = req.body as SavePagePresetRequest;
+    const user = auth ? await auth.getUserId(req) : null;
+    if (!user || !auth?.canPublishPreset(req, page)) { 
+      res.status(401).json({ error: 'USER_NOT_FOUND' }); return; 
+    }
+    try {
+      await database.presets.save(page, user, preset);
+      res.sendStatus(200);
+    }
+    catch (e) {
+      res.status(500).json({ error: 'SAVE_ERROR' });
+    }
+
   
   } 
   router.post(API_URLS.pagePreset(':pageId'), routePostNewPreset);
 
-  function routePatchPreset(req: Request, res: Response) {
+  // currently covered by post
+  /*function routePatchPreset(req: Request, res: Response) {
   
   } 
-  router.patch(API_URLS.pagePreset(':pageId'), routePatchPreset);
+  router.patch(API_URLS.pagePreset(':pageId'), routePatchPreset);*/
 
   // user ws file
   async function routeGetUserWsFiles(req: Request, res: Response) {
     const page = String(req.params.pageId);
     const user = auth ? await auth.getUserId(req) : null;
-    if (!user) { res.status(404).json({ error: 'USER_NOT_FOUND' }); return; }
+    if (!user) { res.status(401).json({ error: 'USER_NOT_FOUND' }); return; }
     const userFiles: PageWorkspaceData|null = await database.userFiles.getWorkspace(page, user);
     if (!userFiles) { res.status(404).json({ error: 'FILES_NOT_FOUND' }); return; }
     res.json(userFiles);
@@ -145,7 +159,7 @@ export default function PolyptychRouter({ runner, database, auth, editorAssetsDi
     const page = String(req.params.pageId);
     const files = req.body as SaveUserFilesRequest;
     const user = auth ? await auth.getUserId(req) : null;
-    if (!user) { res.status(404).json({ error: 'USER_NOT_FOUND' }); return; }
+    if (!user) { res.status(401).json({ error: 'USER_NOT_FOUND' }); return; }
     try {
       await database.userFiles.save(page, user, files);
       res.sendStatus(200);

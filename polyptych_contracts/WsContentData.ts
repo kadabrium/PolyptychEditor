@@ -1,21 +1,21 @@
 import { Language } from "./LanguageData";
 
 export interface FileContent {
-  id: string;          // stable through rename
-  name: string;        // flat basename, case-sensitive
-  text: string;        // LF-normalized UTF-8
+  id: string;  // stable through rename
+  name: string;  
+  text: string;  // LF-normalized UTF-8
 }
 
 export interface WorkspaceFile extends FileContent {
-  readOnly?: boolean;  // set from a template; enforced by the server
+  readOnly?: boolean;  // set during preset publishing
 }
 
 
 export interface WorkspaceSnapshot {
   language: Language;
-  environmentId: string;   // immutable published profile ID
+  environmentId: string;  //  reserved for libs etc
   entryFileId: string;
-  files: WorkspaceFile[];  // complete editable and read-only file set for this snapshot
+  files: WorkspaceFile[];  // complete editable and readonly files
   schemaVersion: 1;
   templateId?: string;
 }

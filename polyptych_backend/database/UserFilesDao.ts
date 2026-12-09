@@ -23,18 +23,18 @@ export class UserFilesDao {
     return {
       pageId,
       snapshot: composeWorkspace(preset, saved ? saved.files : null),
-      presetVersion: preset.presetVersion,
+      presetVersion: preset.presetVersion!,
       saveVersion: saved?.saveVersion ?? null,
     };
   }
 
   async save(pageId: string, userId: string, request: SaveUserFilesRequest) {
     const { files, expectedSaveVersion } = request;
-    const preset = await this.presets.get(pageId);
 
-    // disabled until preset publishing routes arrive
-    //if (!preset?.manifestFrozen) throw new Error('PRESET_NOT_PUBLISHED');
-    //validateUserFiles(preset, files);
+    const preset = await this.presets.get(pageId);
+    if (!preset?.manifestFrozen) throw new Error('PRESET_NOT_PUBLISHED');
+    validateUserFiles(preset, files);
+
     // Persist only shared content fields; callers cannot supply lock flags.
     const editableFiles = files.map(({ id, name, text }) => ({ id, name, text }));
 
@@ -54,7 +54,7 @@ export class UserFilesDao {
         $set: { files: editableFiles },
         $inc: { saveVersion: 1 },
       }, 
-      { returnDocument: "after", runValidators: true, upsert: true }
+      { returnDocument: "after", runValidators: true/*, upsert: true*/ }
     );
     
     return saved.lean<UserFilesRecord>().exec();

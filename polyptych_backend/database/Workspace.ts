@@ -39,7 +39,7 @@ export function composeWorkspace(preset: PagePresetData, files: UserFileData[]|n
   }
   validateUserFiles(preset, files);
 
-  
+  // overwrite preset mutable files with user ones
   return {
     ...preset.snapshot,
     files: [

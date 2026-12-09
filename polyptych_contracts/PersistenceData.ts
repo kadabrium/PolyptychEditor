@@ -4,7 +4,7 @@ import type { FileContent, WorkspaceSnapshot } from './WsContentData';
 export interface PagePresetData {
   pageId: string;
   snapshot: WorkspaceSnapshot;
-  presetVersion: number;
+  presetVersion: number|null;
   manifestFrozen: boolean;
   authorIds: string[];
 }
@@ -27,10 +27,12 @@ export interface PageWorkspaceData {
   saveVersion: number|null;
 }
 
+
 export interface SavePagePresetRequest {
   snapshot: WorkspaceSnapshot;
   expectedPresetVersion: number | null; // null creates the first preset
 }
+
 
 export interface SaveUserFilesRequest {
   files: FileContent[]; // complete editable set; omitted files stay deleted

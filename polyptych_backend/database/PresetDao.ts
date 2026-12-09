@@ -2,22 +2,7 @@ import { mongo, type Model } from 'mongoose';
 import type { SavePagePresetRequest, WorkspaceSnapshot } from 'polyptych_contracts';
 import type { PagePresetRecord } from './Schemas';
 
-// Once a preset is initially published, only read-only file text may change
-function isPublishedUpdate(before: WorkspaceSnapshot, after: WorkspaceSnapshot): boolean {
-  if (before.schemaVersion !== after.schemaVersion || before.language !== after.language
-    || before.environmentId !== after.environmentId || before.entryFileId !== after.entryFileId
-    || before.templateId !== after.templateId || before.files.length !== after.files.length) return false;
 
-  const files = new Map(before.files.map(file => [file.id, file]));
-
-  return after.files.every(file => {
-    const previous = files.get(file.id);
-    files.delete(file.id);
-    return previous !== undefined && previous.name === file.name
-      && Boolean(previous.readOnly) === Boolean(file.readOnly)
-      && (previous.readOnly || previous.text === file.text);
-  });
-}
 
 export class PresetDao {
 
@@ -28,17 +13,19 @@ export class PresetDao {
     return this.model.findOne({ pageId }).lean<PagePresetRecord>().exec();
   }
 
-  // The route authorizes page editing first. userId comes from host auth.
-  // null means a missing preset or a save-version conflict; routes can map it to 409.
+  // null means a missing preset or a save-version conflict (409)
   async save(pageId: string, userId: string, request: SavePagePresetRequest) {
     const { snapshot, expectedPresetVersion } = request;
-    if (expectedPresetVersion === null) {
+    if (expectedPresetVersion == null) {
       try {
         const created = await this.model.create({
-          pageId, snapshot, presetVersion: 1, manifestFrozen: false, authorIds: [userId],
+          pageId, snapshot, 
+          presetVersion: 1, manifestFrozen: false, 
+          authorIds: [userId],
         });
         return created.toObject();
-      } catch (error) {
+      } 
+      catch (error) {
         if (error instanceof mongo.MongoServerError && error.code === 11000) return null;
         throw error;
       }
@@ -46,12 +33,21 @@ export class PresetDao {
 
     const current = await this.get(pageId);
     if (!current || current.presetVersion !== expectedPresetVersion) return null;
-    if (current.manifestFrozen && !isPublishedUpdate(current.snapshot, snapshot)) {
-      throw new Error('PRESET_MANIFEST_FROZEN');
+    // once a preset is initially published, only read-only file text may change
+    // compare incoming filed of same id
+    const incoming = new Map(snapshot.files.map(f => [f.id, f]));
+
+    const updated = !current.manifestFrozen? snapshot : {
+      ...current.snapshot,
+      files: current.snapshot.files.map(file => {
+        const update = incoming.get(file.id);
+        return (file.readOnly && update)? 
+          { ...file, text: update.text } : file;
+      }),
     }
     // A competing save/freeze also increments the version, preventing stale writes.
     return this.model.findOneAndUpdate({ pageId, presetVersion: expectedPresetVersion }, 
-        {$set: { snapshot },
+        {$set: { updated },
         $addToSet: { authorIds: userId },
         $inc: { presetVersion: 1 }}, 
         { new: true, runValidators: true }
@@ -73,3 +69,18 @@ export class PresetDao {
       .exec();
   }
 }
+/*function isPublishedUpdate(before: WorkspaceSnapshot, after: WorkspaceSnapshot): boolean {
+  if (before.schemaVersion !== after.schemaVersion || before.language !== after.language
+    || before.environmentId !== after.environmentId || before.entryFileId !== after.entryFileId
+    || before.templateId !== after.templateId || before.files.length !== after.files.length) return false;
+
+  const files = new Map(before.files.map(file => [file.id, file]));
+
+  return after.files.every(file => {
+    const previous = files.get(file.id);
+    files.delete(file.id);
+    return previous !== undefined && previous.name === file.name
+      && Boolean(previous.readOnly) === Boolean(file.readOnly)
+      && (previous.readOnly || previous.text === file.text);
+  });
+}*/

@@ -4,7 +4,8 @@ import { API_URLS, type PageAccessData, type PagePresetData,
   type RunAccepted, type RunEvent, type RunRequest, 
   PageWorkspaceData,
   WorkspaceSnapshot,
-  SaveUserFilesRequest} from "polyptych_contracts";
+  SaveUserFilesRequest,
+  SavePagePresetRequest} from "polyptych_contracts";
 
 // The importing host supplies the API URL independently of the editor assets.
 // fallback keeps direct links to the standalone demo
@@ -73,6 +74,19 @@ export async function getPagePreset(pageId: string, signal?: AbortSignal): Promi
   catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404
       && error.response.data?.error === 'PRESET_NOT_FOUND') return null;
+    throw error;
+  }
+}
+
+// update also here, distinguished by PagePresetData.manifestFrozen and 
+// SavePagePresetRequest.expectedPresetVersion
+export async function postNewPreset(pageId: string, preset: SavePagePresetRequest, signal?: AbortSignal) {
+  try {
+    const res = await api.post<SavePagePresetRequest>(API_URLS.pageUserFiles(pageId), preset, { signal });
+    return res.data;
+  }
+  catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status != 200) return null;
     throw error;
   }
 }
