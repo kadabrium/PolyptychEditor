@@ -158,7 +158,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       <button type="button" onClick={downloadWorkspace} title="Download workspace files as JSON...">
         Save local (download)
       </button>
-      {canPublishPreset && manifestFrozen !== null && <>
+      {canPublishPreset && /*manifestFrozen !== null&&*/  <>
         <hr />
         <button type="button" onClick={uploadPreset} title="Preset publishing is not connected yet.">
           {manifestFrozen ? 'Update preset' : 'Publish preset'}
