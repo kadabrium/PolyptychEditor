@@ -14,7 +14,7 @@ export type Editor = monaco.editor.IStandaloneCodeEditor;
 
 // Main Monaco import. Multi file is implemented as one "editor" switching
 // between file "model + viewstate" each with their own text.
-// retains undo, cursor, selection, and scroll separately for files.
+// fronts different files when activeFileId passed to model changes
 export function EditorPane({ model, onReady }: { model: monaco.editor.ITextModel; onReady: (editor: Editor|null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const instance = useRef<Editor|null>(null);
@@ -74,7 +74,6 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       menu.current.querySelector('summary')?.focus();
     }
   }
-
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
       if (menu.current && event.target instanceof Node && !menu.current.contains(event.target)) {
@@ -84,7 +83,6 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, []);
-
 
   function newFile() {
     const lang = LANGUAGES[useWorkspace.getState().language].sourceExtension;
@@ -99,6 +97,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       setError(e instanceof Error? e.message : String(e));
     }
   }
+
   // ----- file persistence -----
 
   // guest can run and download to local, but not upload.

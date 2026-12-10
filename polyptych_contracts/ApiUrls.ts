@@ -28,10 +28,6 @@ export const API_URLS = {
   runCancel: (runId: string) => `/runs/${runId}/cancel`,
 
 
- //---deferred lsp and lib--
-  //template: (templateId: string) => `/templates/${templateId}`,
-  // POST: authorize a workspace and start its analysis; returns a capability and a one-use WebSocket ticket.
-  // WS: LSP traffic, workspace edits and analysis status for one session.
 } as const;
 
 // Backend to runner routes, relative to the runner's base URL. Called only by
@@ -40,6 +36,7 @@ export const RUNNER_URLS = {
   // POST run a RunnerJob; replies with its RunEvents as per line NDJSON 
   // ending with 'finished'
   jobs: '/jobs',
+  
   // DELETE cancel running or queued run (closing the run request early also cancels)
   jobCancel: (runId: string) => `/jobs/${runId}/cancel`,
 } as const;

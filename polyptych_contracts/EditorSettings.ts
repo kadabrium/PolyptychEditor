@@ -7,12 +7,10 @@ export interface EditorSettings {
 }
 
 export const DEFAULT_EDITOR_SETTINGS: Readonly<EditorSettings> = {
-  theme: 'auto',
+  theme: "auto",
   readOnly: false,
 };
 
-// Upper bounds, counted in UTF-8 bytes (design §7 "Limits"). Hosts can only
-// lower them.
 export const DEFAULT_EDITOR_LIMITS = {
   maxFiles: 32,
   maxFileBytes: 128 * 1024,

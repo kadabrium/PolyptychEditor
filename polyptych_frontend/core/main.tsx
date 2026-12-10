@@ -169,8 +169,7 @@ function App() {
     editor?.updateOptions({ readOnly: (!canPublishPreset) && (readOnly || fileReadOnly) });
   }, [editor, readOnly, fileReadOnly]);
 
-  // settings -> editor: setTheme is global to Monaco. 'auto' reads the OS 
-  // preference once per change of the setting; it doesn't follow later OS switches yet.
+  // theme: "auto" reads the browser global preference once per change
   useEffect(() => {
     const dark = theme === 'dark' ||
       (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);

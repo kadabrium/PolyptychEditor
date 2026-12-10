@@ -1,5 +1,3 @@
-// Language descriptors (design §2 "Language rules", §7 "File rules", §9 step 5).
-// Pure data, so the editor, the server's validation and the runner all agree.
 
 export type Language = 'python' | 'javascript';
 
@@ -34,7 +32,7 @@ export const LANGUAGES: Readonly<Record<Language, LanguageDescriptor>> = {
     reservedNames: ['__init__.py', 'sitecustomize.py', 'usercustomize.py'],
     runFlags: ['-u', '-B'], // unbuffered, no .pyc; not -I (keeps the script dir on sys.path)
   },
-  // Milestone 3; listed now so Language stays exhaustive.
+
   javascript: {
     id: 'javascript',
     displayName: 'JavaScript (Node ESM)',

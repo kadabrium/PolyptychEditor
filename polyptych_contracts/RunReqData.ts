@@ -1,6 +1,7 @@
-// Running a snapshot: the request, the streamed events and the final result
-// (design §7, §9). Events arrive over SSE from GET /runs/:id/events.
 import type { WorkspaceSnapshot } from './WsContentData';
+
+// Running a snapshot: the request, the streamed events and the final result
+// Events arrive over SSE from GET /runs/:id/events.
 
 export interface RunRequest {
   requestId: string;            // idempotency key, scoped to user + project
@@ -29,7 +30,7 @@ export interface RunResult {
   exitCode: number|null;
   signal: string|null;
   snapshotHash: string;
-  truncated: boolean;           // output hit the cap; status is then 'resource_limit'
+  truncated: boolean; // output limit
   stdOut?: string;
   stdErr?: string;
   durationMs?: number;

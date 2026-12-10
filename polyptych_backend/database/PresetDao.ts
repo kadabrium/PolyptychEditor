@@ -47,7 +47,7 @@ export class PresetDao {
     }
     // A competing save/freeze also increments the version, preventing stale writes.
     return this.model.findOneAndUpdate({ pageId, presetVersion: expectedPresetVersion }, 
-        {$set: { updated },
+        {$set: { snapshot: updated },
         $addToSet: { authorIds: userId },
         $inc: { presetVersion: 1 }}, 
         { new: true, runValidators: true }
