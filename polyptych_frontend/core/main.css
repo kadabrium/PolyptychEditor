@@ -7,40 +7,54 @@
  *   └────────────┴──────────────────────────────────┘
  */
 
-/* Browser defaults (background, text, buttons, scrollbars) follow the OS
-   light/dark preference, matching the 'auto' editor theme. */
+
 :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
 .app { display: flex; height: 100%; }
+.editor-pane { flex: 1; min-height: 100px; }
+
 
 .file-list { flex: none; width: 160px; overflow: auto; border-right: 1px solid #8884; }
 .file-list ul { list-style: none; margin: 0; padding: 4px 0; }
 .file-list li { margin: 2px 0; border-radius: 3px; }
 .file-list li.active { background: #8883; box-shadow: inset 3px 0 Highlight; }
+
 .file-select { display: flex; gap: 4px; align-items: center; width: 100%; padding: 5px 8px;
                border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.file-select:focus-visible { outline: 2px solid Highlight; 
+   outline-offset: -2px;}
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-select:focus-visible, .file-actions button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+/*buttons in file list*/
 .file-actions { display: flex; gap: 4px; padding: 0 8px 6px; }
 .file-actions button { padding: 2px 6px; font: inherit; cursor: pointer; }
 .file-actions button:disabled { cursor: default; }
+.file-actions button:focus-visible { outline: 2px solid Highlight; 
+   outline-offset: -2px;}
+
 .file-error { margin: 8px; color: light-dark(#a01515, #ffaaaa); overflow-wrap: anywhere; }
+
 
 .main-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .menu-bar { flex: none; display: flex; gap: 4px; padding: 4px; border-bottom: 1px solid #8884; }
+.menu-bar button { display: inline-flex; align-items: center; gap: 6px;}
 
 .file-menu { position: relative; }
+/*summary as button*/
 .file-menu summary { padding: 2px 8px; border: 1px solid ButtonBorder; border-radius: 3px;
-                     background: ButtonFace; color: ButtonText; cursor: pointer; list-style: none; }
-.file-menu summary::-webkit-details-marker { display: none; }
+                     background: ButtonFace; color: ButtonText; cursor: pointer; list-style: none; 
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;}
+/*.file-menu summary::-webkit-details-marker { display: none; }*/
 .file-menu summary::after { content: ' ▾'; }
 .file-menu summary:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 .file-menu-popup { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1000;
                    min-width: 210px; padding: 4px; border: 1px solid #8886; border-radius: 4px;
                    background: Canvas; color: CanvasText; box-shadow: 0 4px 12px #0003; }
-.file-menu-popup button { display: block; width: 100%; padding: 6px 10px; border: 0;
+.file-menu-popup button { display: flex; justify-content: flex-start; width: 100%; padding: 6px 10px; border: 0;
                           border-radius: 2px; background: transparent; color: inherit;
-                          font: inherit; text-align: left; cursor: pointer; }
+                          font: inherit; gap: 6px; align-items: center; cursor: pointer; }
+
 .file-menu-popup button:not(:disabled):hover { background: #8883; }
 .file-menu-popup button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 .file-menu-popup button:disabled { opacity: .5; cursor: default; }
@@ -48,11 +62,11 @@
 .file-menu-error { max-width: 260px; margin: 6px 10px; color: light-dark(#a01515, #ffaaaa);
                    overflow-wrap: anywhere; }
 
-.editor-pane { flex: 1; min-height: 100px; }
 
 .main-output { flex: none; height: 160px; margin: 0; padding: 8px; overflow: auto;
                border-top: 1px solid #8884; font: 13px monospace; white-space: pre-wrap; }
 
+               
 /* stdin popup: a native modal <dialog>, centered by the browser over a dimmed backdrop */
 .popup-stdin { padding: 12px; border: 1px solid #8884; border-radius: 6px; }
 .popup-stdin::backdrop { background: #0004; }

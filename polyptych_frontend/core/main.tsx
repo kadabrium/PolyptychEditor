@@ -26,14 +26,14 @@ function App() {
   const [editor, setEditor] = useState<Editor|null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string|null>(null);
-  const workspaceModels = useRef(new Set<monaco.editor.ITextModel>());
+  const workspaceModels = useRef(new Set<monaco.editor.ITextModel>()); // editor windows proper
   // WorkspaceSnapshot
   const activeFileId = useWorkspace(s => s.activeFileId);
   const fileReadOnly = useWorkspace(s => s.files.find(file => file.id === s.activeFileId)?.readOnly ?? false);
   // EditorSettings
   const theme = useEditorSettings(s => s.theme);
   const readOnly = useEditorSettings(s => s.readOnly);
-  
+  // access/context
   const params = new URLSearchParams(location.search);
   const pageId = params.get('pageId') as string;
   if (!pageId) {
@@ -41,6 +41,9 @@ function App() {
     setLoading(false);
     return;
   }
+  // user id is factored out to be implicitly get from getPageAccessMode & co
+  // which reads session info from axiosWithCreds reqs.
+  const canPublishPreset = usePageContext(s => s.canPublishPreset);
   
   // ----- methods -----
   function newWorkspaceFile(name: string) {
@@ -79,13 +82,10 @@ function App() {
       setLoading(false);
       return;
     }
-    // user id is factored out to be implicitly get from getPageAccessMode & co
-    // which reads session info from axiosWithCreds reqs.
 
     const controller = new AbortController();
     const models = workspaceModels.current;
-
-    /* 
+    /* file loading choice:
     if (user) {
       if (userfile) userfile (implies preset)
       else { 
@@ -141,10 +141,11 @@ function App() {
           if (preset?.snapshot) availableFiles = preset.snapshot;
           else availableFiles = emptyFile;
         }
-          
+        // create a editor pane in memory for each file, but not state yet.
+        // they are only loaded to state on activeFileId call, one at a time
         for (const file of availableFiles.files) {
           models.add(createFileModel(file.id, file.text, fileLanguage(file.name, availableFiles.language)));
-        }
+        }// load files to state. 
         loadWorkspace(availableFiles);
         setLoading(false);
 
@@ -163,9 +164,9 @@ function App() {
       models.clear();
     };
   }, []);
-
+  // always editable for publishers
   useEffect(() => {
-    editor?.updateOptions({ readOnly: readOnly || fileReadOnly });
+    editor?.updateOptions({ readOnly: (!canPublishPreset) && (readOnly || fileReadOnly) });
   }, [editor, readOnly, fileReadOnly]);
 
   // settings -> editor: setTheme is global to Monaco. 'auto' reads the OS 

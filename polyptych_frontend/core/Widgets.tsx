@@ -2,6 +2,8 @@
 import { useRef, useEffect, useState } from 'react';
 import {monaco} from './monaco/monacoSetup';
 import { fileText } from './monaco/EditorModels';
+import { VscCloudDownload, VscCloudUpload, 
+  VscRunCompact, VscDebugStop, VscTerminalCompact, VscSaveAll, VscNewFile } from "react-icons/vsc";
 import { LANGUAGES, type RunRequest } from 'polyptych_contracts';
 import { useWorkspace, useEditorSettings, usePageContext, useRun, toSnapshot, 
   applyRunEvent, appendStatus, selectFile } from './Store';
@@ -163,13 +165,15 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
   return <details ref={menu} className="file-menu" onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(); }
   }}>
-    <summary>File</summary>
+    <summary><VscSaveAll/>File</summary>
     <div className="file-menu-popup" role="group" aria-label="File actions">
-      <button type="button" onClick={newFile} disabled={readOnly}>New file…</button>
+      <button type="button" onClick={newFile} disabled={readOnly}>
+        <VscNewFile/><span>New file</span></button>
       <hr />
-      <button type="button" onClick={uploadWorkspace} title="Save workspace files to server...">Save remote</button>
+      <button type="button" onClick={uploadWorkspace} title="Save workspace files to server...">
+        <VscCloudUpload/><span>Save remote</span></button>
       <button type="button" onClick={downloadWorkspace} title="Download workspace files as JSON...">
-        Save local (download)
+        <VscCloudDownload/><span>Save local</span>
       </button>
       {canPublishPreset && /*manifestFrozen !== null&&*/  <>
         <hr />
@@ -235,9 +239,9 @@ export function MenuBar({page, onNewFile }: { page: string, onNewFile: (name: st
 return (<div className="menu-bar">
 
   <MenuFileDropdown page={page} onNewFile={onNewFile} />
-  <button onClick={run} disabled={running}>Run</button>
-  <button onClick={stop}>Stop</button>
-  <button onClick={editStdin}>Input (stdin)...</button>
+  <button onClick={run} disabled={running}><VscRunCompact/><span>Run</span></button>
+  <button onClick={stop}><VscDebugStop/><span>Stop</span></button>
+  <button onClick={editStdin}><VscTerminalCompact/><span>Input (stdin)...</span></button>
   <button onClick={clearTerminal}>Clear Output </button>
   
   {/* Input dialog */}
@@ -298,7 +302,9 @@ export function FileList({ onRename, onDelete }: {
     <ul>{files.map(file => 
       <li key={file.id} className={file.id === activeFileId ? 'active' : undefined}>
         <button type="button" className="file-select" aria-current={file.id === activeFileId ? 'true' : undefined}
-          title={file.name} onClick={() => { selectFile(file.id); setError(null); }}>
+          title={file.name} onClick={() => { 
+            selectFile(file.id); 
+            setError(null); }}>
           <span className="file-name">{file.name}</span>
           {file.readOnly && <span aria-label="Read-only">🔒</span>}
         </button>
