@@ -7,7 +7,7 @@ import {
 // user files of same name should override them; locked files are still
 // from the preset.
 
-// validate and extract names and ids
+// validate and extract names and ids, assuming only mutable files are sent
 export function validateUserFiles(preset: PagePresetData, files: UserFileData[]) {
   const locked = preset.snapshot.files.filter(file => file.readOnly);
   const ids = new Set(locked.map(file => file.id));

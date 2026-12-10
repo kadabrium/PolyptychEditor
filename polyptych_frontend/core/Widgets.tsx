@@ -123,7 +123,10 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
   async function uploadWorkspace() {
     try {
       const snapshot = toSnapshot(fileText);
-      const res = await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: userFilesVersion});
+      const res = await putUserWsFiles(page, {
+        // locked files reloaded from preset
+        files: snapshot.files.filter(file => !file.readOnly), 
+        expectedSaveVersion: userFilesVersion});
       if (!res) throw new Error("Unexpected server error");
       if (Number(res!.status) !== 200) setError(`HTTP Error saving files: ${Number(res!.status)}`);
       usePageContext.setState({userFilesVersion: res?.data.currentVersion});
@@ -145,7 +148,10 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       const res = await postNewPreset(page, {snapshot, expectedPresetVersion: presetVersion});
       if (!res) throw new Error("Unexpected server error");
       if (Number(res!.status) !== 200) setError(`HTTP Error saving preset: ${Number(res!.status)}`);
-      usePageContext.setState({presetVersion: res?.data.currentVersion});
+      usePageContext.setState({
+        presetVersion: res?.data.currentVersion, 
+        manifestFrozen: true
+      });
       setError(null);
       closeMenu();
     } 
@@ -262,8 +268,16 @@ export function FileList({ onRename, onDelete }: {
   const activeFileId = useWorkspace(s => s.activeFileId);
   const entryFileId = useWorkspace(s => s.entryFileId);
   const readOnly = useEditorSettings(s => s.readOnly);
-
   const [error, setError] = useState<string|null>(null);
+
+  function toggleLockForPreset(fileId: string) {
+    useWorkspace.setState({files: files.map(
+      (f) => {
+        if (f.id == fileId) return {...f, readOnly: f.readOnly? false : true};
+        else return f;
+      }
+    )});
+  }
 
   function rename(fileId: string, name: string) {
     // currently out-of-page dialog 
@@ -277,15 +291,6 @@ export function FileList({ onRename, onDelete }: {
     if (!window.confirm(`Delete "${name}" and its contents from this workspace? This cannot be undone.`)) return;
     try { onDelete(fileId); setError(null); }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
-  }
-
-  function toggleLockForPreset(fileId: string) {
-    useWorkspace.setState({files: files.map(
-      (f) => {
-        if (f.id == fileId) return {...f, readOnly: f.readOnly? false : true};
-        else return f;
-      }
-    )});
   }
 
   return (<nav className="file-list" aria-label="Workspace files">
@@ -307,9 +312,8 @@ export function FileList({ onRename, onDelete }: {
         </div>}
         {file.id === activeFileId && canPublishPreset &&!manifestFrozen && 
         <div className="file-preset-toggle-lock">
-          <button type="button" aria-label={`${readOnly?"Unlock":"Lock"} `} 
-            onClick={() => {toggleLockForPreset(file.id)}}>{readOnly?"Unlock":"Lock"}</button>
-          
+          <button type="button" aria-label={`${file.readOnly?"Unlock":"Lock"} `} 
+            onClick={() => {toggleLockForPreset(file.id)}}>{file.readOnly?"Unlock":"Lock"}</button>
         </div>}
       </li>
     )}</ul>
