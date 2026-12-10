@@ -34,7 +34,6 @@ function App() {
   const theme = useEditorSettings(s => s.theme);
   const readOnly = useEditorSettings(s => s.readOnly);
   
-
   const params = new URLSearchParams(location.search);
   const pageId = params.get('pageId') as string;
   if (!pageId) {
@@ -42,7 +41,8 @@ function App() {
     setLoading(false);
     return;
   }
-
+  
+  // ----- methods -----
   function newWorkspaceFile(name: string) {
     const previousFileId = useWorkspace.getState().activeFileId;
     const file = addFile(name);

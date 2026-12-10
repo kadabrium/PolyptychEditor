@@ -124,6 +124,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
     try {
       const snapshot = toSnapshot(fileText);
       const res = await putUserWsFiles(page, {files: snapshot.files, expectedSaveVersion: userFilesVersion});
+      if (!res) throw new Error("Unexpected server error");
       if (Number(res!.status) !== 200) setError(`HTTP Error saving files: ${Number(res!.status)}`);
       usePageContext.setState({userFilesVersion: res?.data.currentVersion});
       setError(null);
@@ -134,9 +135,15 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
     }
   }
   async function uploadPreset() {
+    if (!manifestFrozen) {
+      if (!window.confirm("Publish current workspace contents as preset? "
+        + "Number and titles of locked files cannot be changed after this action.")) 
+        return;
+    }
     try {
       const snapshot = toSnapshot(fileText);
       const res = await postNewPreset(page, {snapshot, expectedPresetVersion: presetVersion});
+      if (!res) throw new Error("Unexpected server error");
       if (Number(res!.status) !== 200) setError(`HTTP Error saving preset: ${Number(res!.status)}`);
       usePageContext.setState({presetVersion: res?.data.currentVersion});
       setError(null);
@@ -160,7 +167,7 @@ export function MenuFileDropdown({page, onNewFile}: {page: string, onNewFile: (n
       </button>
       {canPublishPreset && /*manifestFrozen !== null&&*/  <>
         <hr />
-        <button type="button" onClick={uploadPreset} title="Preset publishing is not connected yet.">
+        <button type="button" onClick={uploadPreset} title={manifestFrozen ? 'Update preset' : 'Publish preset'}>
           {manifestFrozen ? 'Update preset' : 'Publish preset'}
         </button>
       </>}
@@ -249,10 +256,13 @@ export function FileList({ onRename, onDelete }: {
   onRename: (fileId: string, name: string) => void;
   onDelete: (fileId: string) => void;
 }) {
+  const canPublishPreset = usePageContext(s => s.canPublishPreset);
+  const manifestFrozen = usePageContext(s => s.manifestFrozen);
   const files = useWorkspace(s => s.files);
   const activeFileId = useWorkspace(s => s.activeFileId);
   const entryFileId = useWorkspace(s => s.entryFileId);
   const readOnly = useEditorSettings(s => s.readOnly);
+
   const [error, setError] = useState<string|null>(null);
 
   function rename(fileId: string, name: string) {
@@ -269,6 +279,15 @@ export function FileList({ onRename, onDelete }: {
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
   }
 
+  function toggleLockForPreset(fileId: string) {
+    useWorkspace.setState({files: files.map(
+      (f) => {
+        if (f.id == fileId) return {...f, readOnly: f.readOnly? false : true};
+        else return f;
+      }
+    )});
+  }
+
   return (<nav className="file-list" aria-label="Workspace files">
     {/* each file name wrapped in button, with focus toggle and readonly marker */}
     <ul>{files.map(file => 
@@ -279,11 +298,18 @@ export function FileList({ onRename, onDelete }: {
           {file.readOnly && <span aria-label="Read-only">🔒</span>}
         </button>
         {/* overlaying rename and delete buttons for focused file */}
-        {file.id === activeFileId && !file.readOnly && !readOnly && <div className="file-actions">
+        {file.id === activeFileId && !file.readOnly && !readOnly && 
+        <div className="file-actions">
           <button type="button" aria-label={`Rename ${file.name}`} onClick={() => rename(file.id, file.name)}>Rename</button>
           <button type="button" aria-label={`Delete ${file.name}`} disabled={file.id === entryFileId}
             title={file.id === entryFileId ? 'The run entry file cannot be deleted.' : `Delete ${file.name}`}
             onClick={() => remove(file.id, file.name)}>Delete</button>
+        </div>}
+        {file.id === activeFileId && canPublishPreset &&!manifestFrozen && 
+        <div className="file-preset-toggle-lock">
+          <button type="button" aria-label={`${readOnly?"Unlock":"Lock"} `} 
+            onClick={() => {toggleLockForPreset(file.id)}}>{readOnly?"Unlock":"Lock"}</button>
+          
         </div>}
       </li>
     )}</ul>

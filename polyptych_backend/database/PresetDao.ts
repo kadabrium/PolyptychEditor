@@ -20,7 +20,7 @@ export class PresetDao {
       try {
         const created = await this.model.create({
           pageId, snapshot, 
-          presetVersion: 1, manifestFrozen: false, 
+          presetVersion: 1, manifestFrozen: true, 
           authorIds: [userId],
         });
         return created.toObject();

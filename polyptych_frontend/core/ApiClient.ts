@@ -82,7 +82,7 @@ export async function getPagePreset(pageId: string, signal?: AbortSignal): Promi
 // SavePagePresetRequest.expectedPresetVersion
 export async function postNewPreset(pageId: string, preset: SavePagePresetRequest, signal?: AbortSignal) {
   try {
-    const res = await api.post<{currentVersion: number}>(API_URLS.pageUserFiles(pageId), preset, { signal });
+    const res = await api.post<{currentVersion: number}>(API_URLS.pagePreset(pageId), preset, { signal });
     return res;
   }
   catch (error) {
